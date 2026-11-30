@@ -7,9 +7,16 @@ Versions follow the project's single-digit major.minor.build scheme.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
 ### Changed
 
 - Save asset report files formatted, indented by 4 spaces, so they can be read
+- Format asset reports and key movies by resolution and language
+
+### Removed
+
+- Remove packed alpha from movies and show declared variants
 
 ### Fixed
 
@@ -301,5 +308,7 @@ Versions follow the project's single-digit major.minor.build scheme.
 
 [2.1.4]: https://github.com/spyderbg/gda-sync-python/compare/7fe352b445ec13fc3250fe7ab4bcf2c1bccce665...releases%2Fv2.1.4
 
-[Unreleased]: https://github.com/spyderbg/gda-sync-python/compare/releases%2Fv2.1.5...HEAD
 [2.1.5]: https://github.com/spyderbg/gda-sync-python/compare/36bdcfcd96a772e20003d3030b978533ccb6e214...releases%2Fv2.1.5
+
+[Unreleased]: https://github.com/spyderbg/gda-sync-python/compare/releases%2Fv2.2.0...HEAD
+[2.2.0]: https://github.com/spyderbg/gda-sync-python/compare/2238fff94e34964f999b7832d9211294880519a7...releases%2Fv2.2.0
