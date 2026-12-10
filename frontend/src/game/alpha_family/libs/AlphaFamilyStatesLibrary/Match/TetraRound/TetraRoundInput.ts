@@ -3,7 +3,7 @@
 
 import { State } from '@game/engine/Fsm/Fsm';
 import { Currencies } from '@game/engine/Game/Math/Common.data';
-import { IAutoPlayHwButton, ICashoutHwButton, IStartHwButton } from '@game/engine/Game/RuntimeImport/HwButtons.bridge';
+import { IAutoPlayHwButton, ICashoutHwButton, ICollectHwButton, IStartHwButton } from '@game/engine/Game/RuntimeImport/HwButtons.bridge';
 import { assert } from '@game/engine/GameCore/Common/Defensive';
 import { EgtALogCategoryClass, EgtATrace } from '@game/engine/GameCore/Log/LogCategory';
 import { Currency } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
@@ -43,6 +43,7 @@ export class TetraRoundInputState extends State {
     const collectTetraButtonEvents = this.RuntimeTryGetConst(IExitTetraSwButtonView.Events);
     if (collectTetraButtonEvents) {
       this.ReactOn(collectTetraButtonEvents.buttonPressedEvent, this.OnCollectTetraButtonPressed);
+      this.ReactOn(this.RuntimeGetConst(ICollectHwButton.Events).buttonPressedEvent, this.OnCollectTetraButtonPressed);
     }
   }
 

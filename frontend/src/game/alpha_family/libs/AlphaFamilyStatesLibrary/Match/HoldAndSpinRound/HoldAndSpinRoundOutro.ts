@@ -227,7 +227,7 @@ export class HoldAndSpinRoundOutroState extends State {
   private OnCometsFinished() {
     if (this.m_step !== EOutroStep.Comets) return this.Skip();
 
-    this.ShowFreeSpinsRewardSplash();
+    this.ShowFeatureOutro();
     return this.Consume();
   }
 
@@ -261,7 +261,7 @@ export class HoldAndSpinRoundOutroState extends State {
     if (this.m_step !== EOutroStep.FeatureOutro) return this.Forward();
 
     this.m_infoOutroFinished = true;
-    this.TryFinish();
+    this.ShowFreeSpinsRewardSplash();
     return this.Forward();
   }
 

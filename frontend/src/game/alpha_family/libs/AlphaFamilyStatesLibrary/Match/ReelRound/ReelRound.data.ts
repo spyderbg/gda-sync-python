@@ -21,4 +21,5 @@ export class ReelRoundPresentingStatics {
   HasAccumulatedReward = false;
   HasSymbolsExpanded = false;
   HasShowedFastLines = false; // used for auto play and free spins
+  HasShownSpecialWinAnimation = false; // used for showing special win animations for symbols that doesn't have accumulation
 }

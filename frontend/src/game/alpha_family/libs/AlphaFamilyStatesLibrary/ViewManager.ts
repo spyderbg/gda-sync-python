@@ -517,7 +517,9 @@ export class ViewManager extends State implements IViewManager, IViewManagerEven
 
     const infoScreen = this.RuntimeGet(IInfoView);
     infoScreen.SetWinCappingLimit(capping);
-    infoScreen.SetStakes(Math.trunc(currentBet / subScreens), currentLines);
+    const stakesTotalBet = Math.trunc(currentBet / subScreens);
+    infoScreen.SetStakes(stakesTotalBet, currentLines);
+    this.RuntimeGet(IBigWinView).SetStakes(stakesTotalBet, currentLines);
 
     // SetupInfoViewPaytables needs to be called after we set the stakes
     this.SetupInfoViewPaytables(roundType);
@@ -610,6 +612,7 @@ export class ViewManager extends State implements IViewManager, IViewManagerEven
       }
     }
     this.RuntimeGet(IInfoView).SetPaytables(infoScreenPaytables, infoScreenScatterFigures, infoScreenFigureNames, infoScreenGameMultipliers);
+    this.RuntimeGet(IBigWinView).SetPaytables(infoScreenPaytables, infoScreenScatterFigures, infoScreenFigureNames, infoScreenGameMultipliers);
     const holdAndSpinRoundInfoView = this.RuntimeTryGet(IHoldAndSpinRoundInfoView);
     if (holdAndSpinRoundInfoView) {
       const hsCurrencyTransform: Map<ECurrencyPrize, HoldAndSpinECurrencyPrize> = new Map([
@@ -894,6 +897,11 @@ export class ViewManager extends State implements IViewManager, IViewManagerEven
     freeSpinViewObject.SetCurrentCounter(currentSpin);
     freeSpinViewObject.SetTotalCounterTarget(targetSpin);
     freeSpinViewObject.SetVisible(true);
+
+    const volumeSWButton = this.RuntimeTryGet(ISoundVolumeSwButtonView);
+    if (volumeSWButton) {
+      volumeSWButton.SetEnabled(false);
+    }
   }
 
   private IsWheelRoundView(roundType: RoundType, options: SetupViewsOptions) {

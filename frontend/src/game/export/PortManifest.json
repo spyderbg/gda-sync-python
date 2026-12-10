@@ -869,6 +869,18 @@
    "alpha_family/libs/src/Egt/AlphaFamily/Views/ICoinsRoundOverlayView.bridge.cpp": "4c804160e42d03476ea1c6575758f1450bc78699b5b91bd230302bdb86467c0e"
   }
  },
+ "alpha_family/libs/AlphaFamily/Views/IExitGameView.bridge.ts": {
+  "cpp": [
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IExitGameView.bridge.h",
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IExitGameView.bridge.cpp"
+  ],
+  "sha256": "8b7e0c0ba7ea46f0206a838a1482d67865355c7868b8c72ff5082d94c7448773",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IExitGameView.bridge.h": "54c0972f19452734f509d8d91ef8581a9c74abeaf116e7e762bfecb529c3ecee",
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IExitGameView.bridge.cpp": "9d872b86dfa75a1df3caaa101e771bbf3a826eef04a5385f8ed59a669ef8610b"
+  }
+ },
  "alpha_family/libs/AlphaFamily/Views/IExtraRoundOverlayView.bridge.ts": {
   "cpp": [
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IExtraRoundOverlayView.bridge.h",
@@ -946,10 +958,10 @@
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge.h",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge.cpp"
   ],
-  "sha256": "75d5a9413a88e4aca24f37d72cd7c5355941b0d06d9fa6416bef2c4528140998",
-  "cppCommit": "2882fd0e74f433262f7b8d47046d24083b154984",
+  "sha256": "45f67de340e91d0941a2718da34da814a2348bf195f632ca0c243d89220bebf0",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/libs/src/Egt/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge.h": "5afee3e7021550bcd9f4843014fa11689d1a46f5c63c030bf7a070f640499d57",
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge.h": "6b49aaef1c6caa42e992e5880434132afa29e3afd502d88bc9400c9db72d5fa7",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge.cpp": "fcef9436632c1dd04edfdeb0381a9e582af91d4ba701f65170dd2f7fafea2180"
   }
  },
@@ -958,10 +970,10 @@
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IInfoView.bridge.h",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IInfoView.bridge.cpp"
   ],
-  "sha256": "57cb175d6c99f3b1b86950884a5ab09ad7d36b60d15aa75fa96842a9eb0b4622",
-  "cppCommit": "0314c80351a1860abd636e1feac53ccee67b8310",
+  "sha256": "4848494951c1b2aca6567af790d321412162884a9b9a257779d1486f63ffba53",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/libs/src/Egt/AlphaFamily/Views/IInfoView.bridge.h": "2cbf8d76904beb18b4761844b86fe6499591a3aeae69a9fc03fe8bca8ff632ff",
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/IInfoView.bridge.h": "d109ec376f81a7765b280dcba03417ceacf58128cd74412edb6bc8b33e5bf8c0",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/IInfoView.bridge.cpp": "990afb4195e8ffae373340ed00eeadfe73bc13fbb0594662fe94be6e47aa537f"
   }
  },
@@ -1076,10 +1088,10 @@
    "alpha_family/libs/src/Egt/AlphaFamily/Views/SwButtonViews.bridge.h",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/SwButtonViews.bridge.cpp"
   ],
-  "sha256": "7d9a771a4e6324ff1536aac2fd714225d006ba277cb08e2a8f2c15788fad7014",
-  "cppCommit": "eb1fd4f35f38500dadc7293d356050918b0b7af4",
+  "sha256": "b7dc9fc6d1f12e4334160d6b2f97028c02a357f2ea77a909770abd311d6974ff",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/libs/src/Egt/AlphaFamily/Views/SwButtonViews.bridge.h": "1676524df3b4f5e95ac80013eb7efeba4fbcd39027d39c6e9e144017615932f1",
+   "alpha_family/libs/src/Egt/AlphaFamily/Views/SwButtonViews.bridge.h": "9162fb0045bf37098113ef1bf0a3c91194bc89a043e6e08d24c091dfc7ab9147",
    "alpha_family/libs/src/Egt/AlphaFamily/Views/SwButtonViews.bridge.cpp": "02b42a9891c17dc909d5f18345f29355e2753a9c18614afd54968644f02fdc42"
   }
  },
@@ -1180,11 +1192,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Idle/Idle.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Idle/Idle.cpp"
   ],
-  "sha256": "1ff971767110a47a740ba97d9a874608d254aff059692978125fa8e3d2a57e7c",
-  "cppCommit": "0314c80351a1860abd636e1feac53ccee67b8310",
+  "sha256": "4c424259fff8f331f7463ad1a795af5e2418f5cf2b221d778c25afec1fbe0271",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Idle/Idle.h": "7607e54c6527a85b5ceea3921cce1aae44b2e14633937dee4427790bfccb1ef6",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Idle/Idle.cpp": "7658001f0c486a1290718f4316742709a8a4ded7d557d6f910b318950900a2f2"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Idle/Idle.cpp": "b51493e75b4eace78a38537df909dcb5629ce086685ede2c762ff8566fc1b61e"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/CoinsFreeRound/CoinsFreeRound.ts": {
@@ -1584,11 +1596,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRound.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRound.cpp"
   ],
-  "sha256": "66e2641d0dcd229f7ddcd60149488e5d7c9bc3549a7a5eff6c5d1cc50f8ec4bf",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "f8abe8c702f2523685881b2c7b64282dba8c8b22d1a43cb4320a5cd51b6f7ff6",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRound.h": "7867634dfed654c98b12ae7cb98f0adf2d6a8b00c8ab809511d303a0a947a3df",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRound.cpp": "104f1763e9858206de5e7d92f77ecd507a99ee103f3922de5649de192fb54a90"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRound.cpp": "f92c6f0c1f7f175d65410d04fc348a0f0335a0fde9ed04b30c09f3c486c343fb"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundEnding.ts": {
@@ -1608,11 +1620,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundIntro.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundIntro.cpp"
   ],
-  "sha256": "d32221d8001bc457ca883e7ab0f54b38fc745b79457909b2935c310710bd6c5b",
-  "cppCommit": "2882fd0e74f433262f7b8d47046d24083b154984",
+  "sha256": "bc5f14d866744c0bf75802be25097a68b8d7ef84cfccef09178145f2372c385e",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundIntro.h": "299883fa980c48a816dc978cb929b8aa4265d5d57c8893003fd67de87429e399",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundIntro.cpp": "d7102445d1a6d8078b6ea2cd478780201fb42e732b03b6abe9472515ec601b49"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundIntro.cpp": "aafded8bcc94a52c4d0979bb53401e0fe5a2d2901bc20980772260a4d96144ff"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.ts": {
@@ -1620,11 +1632,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.cpp"
   ],
-  "sha256": "0ebe80d825e2be0b3878f5f59355b9836662fe837f2c112f0ff0536f32384150",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "7b6a87a6288aff5046ed5d9f2566d444cd736585aa84fdbb488852e9e65d5cbc",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.h": "4705de01a604b8b2fa78023f166c1c85659a83d526d378c2abd5e12ccc7161b6",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.cpp": "7fc149fcfb0264f18690266c366059f0649ef8bc1074d630760f24d9dac3ab15"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundOutro.cpp": "8c2ad818dd27755d09794ab13f7977a54c65a6a6f5d93c2cfbabb8f3402510f9"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/HoldAndSpinRound/HoldAndSpinRoundPresenting.ts": {
@@ -1788,11 +1800,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.cpp"
   ],
-  "sha256": "c947d15523a4acf90c2eaa1c9a8c3303d83250f7fc2e0fda0b2455f9aab34005",
-  "cppCommit": "0314c80351a1860abd636e1feac53ccee67b8310",
+  "sha256": "0edd224cf72b5ee0d1381150067e0636f15bd957d042f8ce7fcaf255418e45c3",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.h": "3cd55bb1290a9d50b99c101fe4d545f3446f57556901531b3b725bca7160ec1a",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.cpp": "9942548871d61389952afad4915fc7a67592591dcb4c3edcdf2c20e4026b4a4a"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.h": "cb42890ef4cbb09755e3295d1fe5a2248959a151d705f69316ec7c24216e92b4",
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/MatchTakeWin/MatchTakeWin.cpp": "c9cb6caf1d14c76ec52704d8fb23bd8cbdab5bd28bd86ae3ce8c2e3715b0e45f"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRound.data.ts": {
@@ -1870,11 +1882,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.cpp"
   ],
-  "sha256": "c92150ac4ca285cf04f984182ba0797d43ee3df6a72f7df14b055f97de9d5593",
-  "cppCommit": "9d7930a1cd2322b661f223fd2821c93554d5dea2",
+  "sha256": "449a4ccf76465c6356f4626eb8ebcd166a5cf639f9da9d750ab5ce959e176722",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.h": "8b359db3b8f1677635830b7c65dddb3591c0ec9ec74183a931e6dc3d3a2bf6b7",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.cpp": "3b05bccfb953fc076cfabc9a98b63b793ffa6bd4016ce567e49bb17c091b9fb3"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.h": "d69554a621dfdcdb986987a8617f2be68243abfc8152f9b3d6cfa21fb175d9b7",
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundPresenting.cpp": "f9c6057493dbf06c8c649ee253006b0ccec03da161f8a6d05485cb6b8fc12fe8"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/ReelRound/ReelRoundReeling.ts": {
@@ -1916,11 +1928,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRound.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRound.cpp"
   ],
-  "sha256": "16544290d4646b5464eee724956626d242f178efed7cfca2828e0e7d3b40afa8",
-  "cppCommit": "25b57cd8d4d9da9f24006525a5527a3cd9f474e9",
+  "sha256": "28f71b28b76a18e76a8d7d027d4e95ce641275605c6c2717892a997662c66499",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRound.h": "fdde2973bdc7e5a6e4a2e04cf08f13cc91e1983f602ad26c51cc6d50879bfcf6",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRound.cpp": "89807e966f0767f664688e6b846743bee449d4699c8eeda5fe283fcb9f8f9364"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRound.cpp": "9a8cff7fa4dec9748c5dd0d7087e1e5a0bd1a46474ffd88a1ff9371ee7b6e43f"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundEnding.ts": {
@@ -1940,11 +1952,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundInput.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundInput.cpp"
   ],
-  "sha256": "8582f3e8069106ea6e3e687ae16a70358981f129b054c76d96523ff2b19e0349",
-  "cppCommit": "25b57cd8d4d9da9f24006525a5527a3cd9f474e9",
+  "sha256": "d731a965248d69ec413567642f13a540e71479735198d7d256df8592895504f0",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundInput.h": "8e73e1422f6c23848399d7c12e2056d4fece4192df54de9fe2f573d91dc60362",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundInput.cpp": "d3795cdba8e78bbe6651a20a137f3c25bb16efc8c93f1425f4a18fef43bb7600"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundInput.cpp": "dc4fe12926c0e2bbf560b6b18e038ce9b077c9d9d00f916c13c81fabc370479b"
   }
  },
  "alpha_family/libs/AlphaFamilyStatesLibrary/Match/TetraRound/TetraRoundIntro.ts": {
@@ -2118,11 +2130,11 @@
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/ViewManager.h",
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/ViewManager.cpp"
   ],
-  "sha256": "c1916087cff1ed514691fd96fe8bc9527db45f9b95755a358e26fc12dac3c311",
-  "cppCommit": "25b57cd8d4d9da9f24006525a5527a3cd9f474e9",
+  "sha256": "29ceee1f31fda06d724872653e0e0e40dee776bad370da6576a0d3ef9e03bd34",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/ViewManager.h": "9bd9224f3f126f6bff8a0ca06344638c0e5f88d8a0fa1e7d0b954b3e31a4bdb2",
-   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/ViewManager.cpp": "2260e234194e73fa299dc602ff4293db5f8eabc889f4bbea4dc1681b4efd48e8"
+   "alpha_family/libs/src/Egt/AlphaFamilyStatesLibrary/ViewManager.cpp": "dc83f639d782a39e9d66ed472e89503b8adb5e30d13d67a344649501823e0421"
   }
  },
  "alpha_family/libs/AlphaFamilyVideoCtrl/BaseView.ts": {
@@ -2196,11 +2208,11 @@
    "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/AlphaFamilyAutomationView.h",
    "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/AlphaFamilyAutomationView.cpp"
   ],
-  "sha256": "d56db0065231be881eb3aab902dbef87dd725cf5336a77937f17c3f9727c701e",
-  "cppCommit": "0b8cdbba67b7073e5a1b393bcabcc7b94b2608b2",
+  "sha256": "246be031eaf2d89ab5541ce3008bdd4975c3b1d3c3bdc3bada4865278058fe57",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/AlphaFamilyAutomationView.h": "2ce331cace595815efff9b43f2a906e452430dffbee6e39aa0446b966f76d51a",
-   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/AlphaFamilyAutomationView.cpp": "10365938e360abda08984bbb0219a688174997321887dfaa574fb21d90f2fc51"
+   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/AlphaFamilyAutomationView.cpp": "a07d1b936d0122d485d382de22408afff8b386a60f6fe4a5697bea5dcd561a7e"
   }
  },
  "alpha_family/plugins/alpha_family/AlphaFamilyAutomationView/Components/IStubView.ts": {
@@ -2317,10 +2329,10 @@
   "cpp": [
    "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubBigWinView.h"
   ],
-  "sha256": "cd07a1255dd0ae64f9123d45f1236715bf5d91bfe5d011ae29e5bbd9b5bf0687",
-  "cppCommit": "0b8cdbba67b7073e5a1b393bcabcc7b94b2608b2",
+  "sha256": "af5ccfe219fb4285e37049fc847a0a38bdc80b6aaec36829fae07719cf890ead",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubBigWinView.h": "495073f91f6d86b78ca74853dd8b64d30fdec89e8887683cfa88f2f8af7dd3ad"
+   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubBigWinView.h": "edc551a3840d682c7bf37d369dff998aa2596ff2ec00d05b8f6753cdcd221232"
   }
  },
  "alpha_family/plugins/alpha_family/AlphaFamilyAutomationView/Views/StubCappingSplashView.ts": {
@@ -2401,6 +2413,16 @@
   "cppCommit": "0b8cdbba67b7073e5a1b393bcabcc7b94b2608b2",
   "cppSha256": {
    "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubExitGameSwButtonView.h": "d1aa3049b7786a221fc8dca9d44cba6199bb0d08b4dba0162f2b2284c657c54d"
+  }
+ },
+ "alpha_family/plugins/alpha_family/AlphaFamilyAutomationView/Views/StubExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubExitGameView.h"
+  ],
+  "sha256": "e0eda5670440f34d397b953cfe3949af3c31b6a97f11379a4467902b8583f8ea",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/alpha_family/src/Egt/AlphaFamilyAutomationView/Views/StubExitGameView.h": "d1b7b320aefca344ebd96f0ae58511446423583ebeabbe08df85a77f1c4462bd"
   }
  },
  "alpha_family/plugins/alpha_family/AlphaFamilyAutomationView/Views/StubExtraFreeSpinBarView.ts": {
@@ -2920,11 +2942,11 @@
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10InfoView/InfoView.h",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10InfoView/InfoView.cpp"
   ],
-  "sha256": "c3dc118fb4bc3516a374b4a97338d0657c5d7e498bfe26f00f82ba7b9ad64e7b",
-  "cppCommit": "d94055e3020b647c7dae6bfed16a5c0795846db6",
+  "sha256": "60c640c90e035798b3b0883bc73ae6ca5257b25638a6179f2c66092513ee677e",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10InfoView/InfoView.h": "1c6624fc55b2f146526111f6b7bde06b0f3c304e29c6f08350a6549870622533",
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10InfoView/InfoView.cpp": "d0115a02545ab47886de2899e251846da286bb8a5ed9b05abcc66e962accfe50"
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10InfoView/InfoView.cpp": "c19e5f19bcd5499e11dc9fa03b9b0a097d1b4a8a9111f607c347947a28201cd8"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10Math/BurningCrownTetraSpins10Math.ts": {
@@ -3010,11 +3032,11 @@
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.h",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.cpp"
   ],
-  "sha256": "b038f95c187289e3d5d878f2814cb7c572cd3d4751299542e5f2d70866718f22",
-  "cppCommit": "0314c80351a1860abd636e1feac53ccee67b8310",
+  "sha256": "6674617828906e4ed70d8692da5403a9809a9922fce714c06aebc09435e63668",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.h": "95b7ebf964752a9a54b2e0e95b08b6983efbb9d56921d112ddebb4d22121ae5f",
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.cpp": "c487661ccb68a7bcf3acca5339e3c97c9ca519a7349e00b62628d2b0a1c13e3b"
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.h": "2049012a8d137395fa76f533f748335cdc783113bf7d20e37ea01b1f9ac71966",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10TopperView/TopperView.cpp": "ed3d2a4f5771cd56ddd9b2b1b9759cf59bef0dd9738ae642875d6a1567f048ec"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.ts": {
@@ -3022,11 +3044,11 @@
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.h",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.cpp"
   ],
-  "sha256": "0de3ea07904a65ae53a7403c6960c9fbf4389ec2efe29f3c2c1bb805d339ceb8",
-  "cppCommit": "f7bdb12425d34aeb6f9f658c5b040369d833a41d",
+  "sha256": "f99c528e251184f7e1322e87727073350b2621ff059eaef186faa75b1a23c3b9",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.h": "8bd290bbebe3b5668c799b4378928ae0e5bd0cdac9c5bf64f75bf95a42a55ea8",
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.cpp": "4fc2190f149484974a748dafd9c8a73be1de8c4cb09ca00741f813bb6ecfc4d0"
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.h": "86e65ed4b3f4859b405b3a29f7df6cb944dae9e0b961da040f3bc154185f0cb8",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/BurningCrownTetraSpins10View.cpp": "014fadc73211701b6c4c29e7cfd9a38677617b9e76cc43685b5f4d9d0e2ea211"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/SwButtons/BetDownSwButtonView.ts": {
@@ -3058,11 +3080,11 @@
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.h",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.cpp"
   ],
-  "sha256": "ce205a67e987888116c227e4c503230939ebb3ae1ecf34ec4eda4d16bbf0e20e",
-  "cppCommit": "0317b4fa7df42feb6a3dfc5929e469b374df483f",
+  "sha256": "f382451abad50bd82e3e07ce857feaa24940d457ba7e0481bf2ab7e9fcb2f513",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.h": "e523cfa911a8a0d2e8e84468f7af7c356bacfb80cf1f3fc84998ac21a0d95b4b",
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.cpp": "69d1ffaad28b474355e3016e409657b2bb2d00d6c9c08c96fc2116a9dce10468"
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.h": "52f3f212b89fefc6892265f3e92780a4384efcbc5a85943d44806ee4666238dc",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.cpp": "c4007585873ba1d07ecb8ad73e4252051258400a590f8999ae84942e6eed1d23"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/SwButtons/ExitTetraSwButtonView.ts": {
@@ -3226,11 +3248,11 @@
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.h",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.cpp"
   ],
-  "sha256": "31516b57093f6cef5c56d2de08fa86513ecd22d452bdad83470392378bf3c1e0",
-  "cppCommit": "f0c46d2a37422c811dea77221127db2101f537dd",
+  "sha256": "9910557abf2c65dcd47a9d0b9c9e665508234b431131b58c8354ba4093e6980a",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.h": "b97d55970ccf4117e1a60c2756c24171042e7e84bc65f5d3ddadf976f3d7e3bd",
-   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.cpp": "8ea735b6942b68a66ec802f8fecf0dbb187fcc28424ff8600f4bced50cdd255b"
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.h": "6abce066f3853c1fb2217a35572f16033254e1384f195135aa6ab815f7486a73",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/BigWinView.cpp": "6d3c0480d383fc0d7f0d9f64c0e094954ddd69a9315c320c28c7de2e490795ea"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/Views/CreditBarView.ts": {
@@ -3255,6 +3277,18 @@
   "cppSha256": {
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/CreditsWinBarView.h": "f8bd20978728991a315b4f800f942371ad727e329d0e7f0be575e8bfb573f19c",
    "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/CreditsWinBarView.cpp": "89488caea7c4a7f782328197b5a9a211c966bef96101b5eeacd40e534573ac6c"
+  }
+ },
+ "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/Views/ExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/ExitGameView.h",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/ExitGameView.cpp"
+  ],
+  "sha256": "25fcd0ebba974500f71b83c5976374685c5d2aabed79a0b7a5140e564bd033ca",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/ExitGameView.h": "c5589df18c2469d7251fcd6711a67c94af1ff23dc269f7a74adb9accfcdef84a",
+   "alpha_family/plugins/burning_crown_tetra_spins_10/src/Egt/BurningCrownTetraSpins10View/Views/ExitGameView.cpp": "9db91903ca607bbe69b99ad3701cc5e782881f3a2ee3c9531bd7004d04206122"
   }
  },
  "alpha_family/plugins/burning_crown_tetra_spins_10/BurningCrownTetraSpins10View/Views/GameBackgroundView.ts": {
@@ -3666,11 +3700,11 @@
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.h",
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.cpp"
   ],
-  "sha256": "b17f98a4dec1e8b16728e93fa75317d15609c87d14e0a6bc60d00db11108133a",
-  "cppCommit": "6253e35ff4c5904a014c8c28ff638b6b4a27f87c",
+  "sha256": "091940e4b7a06cd61bb30d1184c4f11367afebc09a60282646f2a89934502702",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.h": "c03e7e03a35242ae4d228c9ab56c3909a2b936d26f526f1afcb4186455516081",
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.cpp": "0555e6e11d4a4e3479792e24cb9dab8f996b964fb992b220292fd28213c8dcd7"
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.h": "441c94e93bfb9f1a4e1a5503c7883a74950509f05bd2b9f226aef4deb5c94d60",
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/BurningHotCoinsView.cpp": "ab81ddfd3c99bc63fb0f8e29da15de829f1f6f37580cbfb5a83231e5573f3b08"
   }
  },
  "alpha_family/plugins/burning_hot_coins/BurningHotCoinsView/SwButtons/BetDownSwButtonView.ts": {
@@ -3702,11 +3736,11 @@
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.h",
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.cpp"
   ],
-  "sha256": "ed01d6c7159775e426ee2b01d024b4c31f1df39cf4b62209e0c7d8e3dbdb4c06",
-  "cppCommit": "0be2c0e3236b529c2f02da30807ff1af190f4895",
+  "sha256": "7938dda199fb501c850c119bb9700f17a7084a74c907008e9f599cee42e8959b",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.h": "610d6957fd6e7b531d419d63bdec98ca4dc9e403ad6a754ad938b57495bceca3",
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.cpp": "bbea18ed857bb4ab209209d447925736b5955f3010bf38127d4aec5b6fcd53d5"
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.h": "5b6893972d600ddc74eca8cea21e46f1986a4e22ed957befc51884e6660fe5f9",
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/SwButtons/ExitGameSwButtonView.cpp": "357a959a35dfecf72e880729e4ee407a80a19cb61c832cd57c5780ce7569704b"
   }
  },
  "alpha_family/plugins/burning_hot_coins/BurningHotCoinsView/SwButtons/GambleBlackSwButtonView.ts": {
@@ -3906,11 +3940,11 @@
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.h",
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.cpp"
   ],
-  "sha256": "59d5b27eb86b0906c1ae837472f26bc342b18b6a0357f03a34d1f4c49871e89a",
-  "cppCommit": "0be2c0e3236b529c2f02da30807ff1af190f4895",
+  "sha256": "d7b424f8a3b896048756b84e0794080f06acadae0777c585bfb1b1424dc7c42e",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.h": "9f9bf6105664848b5192b1a5b6bef38dd0d784db2af237dc3325c5b55cbe6e40",
-   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.cpp": "3d74da7f76c5455a30884aaad75914c2da57ee0894973cd22a3a05979f834033"
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.h": "d3cd5753d14ae4ebc091b3f5fd2b134deaa8ce81264ded57ad0cf2ed175d37d5",
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/BigWinView.cpp": "1afd96e333dac98795d69ea0a17358bf55b3a22df44f331e446ff5288380638c"
   }
  },
  "alpha_family/plugins/burning_hot_coins/BurningHotCoinsView/Views/CoinsBarView.ts": {
@@ -3959,6 +3993,18 @@
   "cppSha256": {
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/CreditsWinBarView.h": "fc5a6b4fc4e0be157932416ec61200a0e209a5a2ba42fa11dc6330269ec6217b",
    "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/CreditsWinBarView.cpp": "c3ec7e33d26d5d03620149085e457355036c6db32cea8c79fa0953e5cd7e2a6f"
+  }
+ },
+ "alpha_family/plugins/burning_hot_coins/BurningHotCoinsView/Views/ExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/ExitGameView.h",
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/ExitGameView.cpp"
+  ],
+  "sha256": "6fc9841ad4d787ff126af69164e39f4f78689b615c89586e4c7b63487da2267f",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/ExitGameView.h": "cc00bfbe341cae61e4277b2a422f4f8b319aa548a64ae6b77311ff3c7a2c0bfa",
+   "alpha_family/plugins/burning_hot_coins/src/Egt/BurningHotCoinsView/Views/ExitGameView.cpp": "607b216e6cb3efc3d6c8c9cb272b0a581e38931cb342ef5ce33d15473bed5aa9"
   }
  },
  "alpha_family/plugins/burning_hot_coins/BurningHotCoinsView/Views/GambleRoundOverlayView.ts": {
@@ -4382,11 +4428,11 @@
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.h",
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.cpp"
   ],
-  "sha256": "b11ba8908e6c01c1748c82153a4fc2b2727b1fed73055028a32549a5a9879832",
-  "cppCommit": "6253e35ff4c5904a014c8c28ff638b6b4a27f87c",
+  "sha256": "10d1a8808115cd9ea7dad2d7513aef5c19dae6feeb6788ee8da341469f489cd7",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.h": "0d3a7d54b48b0324e45459c126f1a0b68b22e3247978222f67eda8f5e21b8e94",
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.cpp": "ec16662a30e24bffc9c5e890906d6cb17b5be7fbe09e7ebe3532a155252047af"
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.h": "b49891d192546f657cee9604d913cd243de664f2454548f6c859aa7381c237eb",
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/JokerReelsCoins10View.cpp": "5566d938cda3e40259408b6afe7fa774b3c0f93e4eb927bcc68c44282f1fbbbf"
   }
  },
  "alpha_family/plugins/joker_reels_coins_10/JokerReelsCoins10View/SwButtons/BetDownSwButtonView.ts": {
@@ -4418,11 +4464,11 @@
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.h",
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.cpp"
   ],
-  "sha256": "e26703c8b707671138b895f73c65ad899c6aa69dc0685de2619fbe4f0dce1ca2",
-  "cppCommit": "d94055e3020b647c7dae6bfed16a5c0795846db6",
+  "sha256": "b930194858e76bf89fdf79633f94339d7fd9764aec13504e3247e0220a45ed8e",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.h": "b446250f4d7439f5cfc7ade4ba0757f84ffeb7ed3695eb99b44b1dbe4bfebe7e",
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.cpp": "b443b82f9fd8cff9369ddf902aff6068a4cde733d355f48e061f9e1673adaf8c"
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.h": "5b6893972d600ddc74eca8cea21e46f1986a4e22ed957befc51884e6660fe5f9",
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/SwButtons/ExitGameSwButtonView.cpp": "357a959a35dfecf72e880729e4ee407a80a19cb61c832cd57c5780ce7569704b"
   }
  },
  "alpha_family/plugins/joker_reels_coins_10/JokerReelsCoins10View/SwButtons/GambleBlackSwButtonView.ts": {
@@ -4622,11 +4668,11 @@
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.h",
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.cpp"
   ],
-  "sha256": "af710eabad823d40d4487d9881d764c4fa4b25e5c7e8a71e535ca2078ca57b1d",
-  "cppCommit": "d94055e3020b647c7dae6bfed16a5c0795846db6",
+  "sha256": "92370783843f4e7693bc92b53041b10d9f11240100a4b5e910ae3c74a6ecef38",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.h": "9f9bf6105664848b5192b1a5b6bef38dd0d784db2af237dc3325c5b55cbe6e40",
-   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.cpp": "3d74da7f76c5455a30884aaad75914c2da57ee0894973cd22a3a05979f834033"
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.h": "d3cd5753d14ae4ebc091b3f5fd2b134deaa8ce81264ded57ad0cf2ed175d37d5",
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/BigWinView.cpp": "1afd96e333dac98795d69ea0a17358bf55b3a22df44f331e446ff5288380638c"
   }
  },
  "alpha_family/plugins/joker_reels_coins_10/JokerReelsCoins10View/Views/CoinsBarView.ts": {
@@ -4675,6 +4721,18 @@
   "cppSha256": {
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/CreditsWinBarView.h": "fc5a6b4fc4e0be157932416ec61200a0e209a5a2ba42fa11dc6330269ec6217b",
    "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/CreditsWinBarView.cpp": "c3ec7e33d26d5d03620149085e457355036c6db32cea8c79fa0953e5cd7e2a6f"
+  }
+ },
+ "alpha_family/plugins/joker_reels_coins_10/JokerReelsCoins10View/Views/ExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/ExitGameView.h",
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/ExitGameView.cpp"
+  ],
+  "sha256": "efe86d183d69c0a4cbf221e9489bab16ce2907673c087152217740ce8c87f917",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/ExitGameView.h": "c5589df18c2469d7251fcd6711a67c94af1ff23dc269f7a74adb9accfcdef84a",
+   "alpha_family/plugins/joker_reels_coins_10/src/Egt/JokerReelsCoins10View/Views/ExitGameView.cpp": "9db91903ca607bbe69b99ad3701cc5e782881f3a2ee3c9531bd7004d04206122"
   }
  },
  "alpha_family/plugins/joker_reels_coins_10/JokerReelsCoins10View/Views/GambleRoundOverlayView.ts": {
@@ -5136,11 +5194,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/NordicTaleView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/NordicTaleView.cpp"
   ],
-  "sha256": "bf619aa55ff6980f9126041f6ede813febfc78869d9dbb71f7fef19a2e1cfd94",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "690a8e2bea19a1bc388c0361e10d870fa9d29d4776ce55dc987b9e9ef2d03b1b",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/NordicTaleView.h": "f86c366dd7316facc405063f964f8ef6b8a34b74767b9783845c5006ee0286bd",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/NordicTaleView.cpp": "29debd88a3b2489fc0a96767cc17179b271c0c46cacdcaa3101ebbe0066dfa1e"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/NordicTaleView.cpp": "44609aaca7e42de36e10b3489a345c349a5665d067671f4e9082ebb2c6ca2ceb"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/SwButtons/BetDownSwButtonView.ts": {
@@ -5172,11 +5230,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.cpp"
   ],
-  "sha256": "cd9bc775ad6eec8be4ebf8ed6e8cdeae3caf01fabd00bfd4557a6435e70e5d9a",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "221b91b7b1c0e65da75c76facdfab74794d2257398542093f9bb5921c066a52f",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.h": "2e17506a7ffb063cd79c40b411662b7360ca6db9d327b51c153f770742e5f030",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.cpp": "bbea18ed857bb4ab209209d447925736b5955f3010bf38127d4aec5b6fcd53d5"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.h": "5b6893972d600ddc74eca8cea21e46f1986a4e22ed957befc51884e6660fe5f9",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/SwButtons/ExitGameSwButtonView.cpp": "357a959a35dfecf72e880729e4ee407a80a19cb61c832cd57c5780ce7569704b"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/SwButtons/InfoSwButtonView.ts": {
@@ -5405,6 +5463,18 @@
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/CreditsWinBarView.h": "fc5a6b4fc4e0be157932416ec61200a0e209a5a2ba42fa11dc6330269ec6217b",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/CreditsWinBarView.cpp": "0123a4c7fab54132d67a0764683dbfbbd74e250851e2445d929dad22d6accafd"
+  }
+ },
+ "alpha_family/plugins/nordic_tale/NordicTaleView/Views/ExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ExitGameView.h",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ExitGameView.cpp"
+  ],
+  "sha256": "402a3129cd90b083a09dbb80635e5273571499ddf49f06fd74398d348ba98b01",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ExitGameView.h": "c5589df18c2469d7251fcd6711a67c94af1ff23dc269f7a74adb9accfcdef84a",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ExitGameView.cpp": "9db91903ca607bbe69b99ad3701cc5e782881f3a2ee3c9531bd7004d04206122"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/FreeRoundOverlayView.ts": {
@@ -5914,11 +5984,11 @@
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.h",
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.cpp"
   ],
-  "sha256": "3cc3380d9628926b6d06b24ed92883d9f18f7ae954fba04e546ae60065f9c292",
-  "cppCommit": "47bc8436e516582d4207cb2e900afab0c03337f2",
+  "sha256": "5f6e014c90c0d5c330cadbd4e92a12d322480ef963cdb6a904007d594d93e5fa",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.h": "610d6957fd6e7b531d419d63bdec98ca4dc9e403ad6a754ad938b57495bceca3",
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.cpp": "bbea18ed857bb4ab209209d447925736b5955f3010bf38127d4aec5b6fcd53d5"
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.h": "5b6893972d600ddc74eca8cea21e46f1986a4e22ed957befc51884e6660fe5f9",
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/SwButtons/ExitGameSwButtonView.cpp": "357a959a35dfecf72e880729e4ee407a80a19cb61c832cd57c5780ce7569704b"
   }
  },
  "alpha_family/plugins/zodiac_wheel_coins/ZodiacWheelCoinsView/SwButtons/GambleBlackSwButtonView.ts": {
@@ -6118,11 +6188,11 @@
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.h",
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.cpp"
   ],
-  "sha256": "b06708861df30c0276dc77437bb5497b660c20a8d5d64a009db6ee6c71c981f7",
-  "cppCommit": "47bc8436e516582d4207cb2e900afab0c03337f2",
+  "sha256": "9a17ec0d1b8aa2dd5f2e16ff4cffc669b1a567b3ad8f09aa535d9c723bb43e20",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.h": "9f9bf6105664848b5192b1a5b6bef38dd0d784db2af237dc3325c5b55cbe6e40",
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.cpp": "3d74da7f76c5455a30884aaad75914c2da57ee0894973cd22a3a05979f834033"
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.h": "d3cd5753d14ae4ebc091b3f5fd2b134deaa8ce81264ded57ad0cf2ed175d37d5",
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/BigWinView.cpp": "1afd96e333dac98795d69ea0a17358bf55b3a22df44f331e446ff5288380638c"
   }
  },
  "alpha_family/plugins/zodiac_wheel_coins/ZodiacWheelCoinsView/Views/CoinsBarView.ts": {
@@ -6171,6 +6241,18 @@
   "cppSha256": {
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/CreditsWinBarView.h": "ec1a8386bf620afd03d82f331ce49fa41bbe07e62d2af5f2bb48b25eaf6d3cb4",
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/CreditsWinBarView.cpp": "d1502cfd926165114549842da1377f949e9d933bbe28f7921008f9fb16c9568e"
+  }
+ },
+ "alpha_family/plugins/zodiac_wheel_coins/ZodiacWheelCoinsView/Views/ExitGameView.ts": {
+  "cpp": [
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/ExitGameView.h",
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/ExitGameView.cpp"
+  ],
+  "sha256": "77641107f19f729d7d728967ae852e6f532614573c0963a542951d3c771f14f9",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
+  "cppSha256": {
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/ExitGameView.h": "c5589df18c2469d7251fcd6711a67c94af1ff23dc269f7a74adb9accfcdef84a",
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/Views/ExitGameView.cpp": "9db91903ca607bbe69b99ad3701cc5e782881f3a2ee3c9531bd7004d04206122"
   }
  },
  "alpha_family/plugins/zodiac_wheel_coins/ZodiacWheelCoinsView/Views/GambleRoundOverlayView.ts": {
@@ -6482,11 +6564,11 @@
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.h",
    "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.cpp"
   ],
-  "sha256": "58b2676fb34d70e09cee39c9be15a61c85a7f28be0a5174ed80fd9932122df1e",
-  "cppCommit": "47bc8436e516582d4207cb2e900afab0c03337f2",
+  "sha256": "a5d039b29da7d71c7415ced5cf23ecb48eee3137f9218febd86b96ebd318b71a",
+  "cppCommit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671",
   "cppSha256": {
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.h": "7d7e533d9d30fafed577c0580e8ca57f53345b180c3d11faaa858f6ef344b523",
-   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.cpp": "e8d5352467f3e21931ddb25680ae34eabccead9c3c65579c28f87a68b92085c5"
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.h": "743bde04594aa8a69edd0667358a8dc94800b1023ad40e5511af7484d3bbdc81",
+   "alpha_family/plugins/zodiac_wheel_coins/src/Egt/ZodiacWheelCoinsView/ZodiacWheelCoinsView.cpp": "10e34d545e61bf712782ed52d34514b05b53fbc9a08fa6b38ee84f52a7a9ca36"
   }
  },
  "engine/Game/Utils/NumberFormatter.data.ts": {

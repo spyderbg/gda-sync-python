@@ -149,6 +149,111 @@ def test_making_a_movie_encodes_the_frames_and_declares_it_under_a_new_id(client
     assert client.post("/api/asset-report/movie", json=outside).status_code == 400
 
 
+
+def test_overwriting_replaces_an_existing_file_and_undoing_restores_it(client):
+    row = sequence(client, "ANIM_SPARK")
+    movie = client.game / "m" / "fx" / "Spark-rgba.mov"
+    movie.parent.mkdir(parents=True)
+    movie.write_bytes(b"old movie")
+    descriptor = client.game / "RssMoviesData.json"
+    originals = {movie: movie.read_bytes(), descriptor: descriptor.read_bytes()}
+    body = {"asset": row["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mov", "descriptor": "RssMoviesData.json", "movieFormat": "valpha"}
+    refused = client.post("/api/asset-report/movie", json=body)
+    assert refused.status_code == 409 and refused.json()["error"] == "m/fx/Spark-rgba.mov exists already"
+    assert movie.read_bytes() == b"old movie"
+
+    result = client.post("/api/asset-report/movie", json={**body, "overwrite": True})
+    assert result.status_code == 200, result.text
+    capture = cv2.VideoCapture(str(movie))
+    assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == 6
+    capture.release()
+    assert not list(movie.parent.glob(".egt-gda-sync-*"))
+    assert json.loads(descriptor.read_text())["movies"] == [{"id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mov", "movieFormat": "valpha"}]
+    assert result.json()["library"]["activity"][0]["message"] == (
+        "Made movie ANIM_SPARK_MOVIE (m/fx/Spark-rgba.mov, replacing the existing file) from ANIM_SPARK, declared in RssMoviesData.json")
+    operation = next(Path(result.json()["library"]["backupPath"]).glob("*.json"))
+    assert {item["path"]: item["change"] for item in json.loads(operation.read_text())["files"]} == {
+        "example/RssMoviesData.json": "replaced", "example/m/fx/Spark-rgba.mov": "replaced"}
+    restore = client.post("/api/backups/restore", json={"id": operation.stem})
+    assert restore.status_code == 200, restore.text
+    assert all(path.read_bytes() == data for path, data in originals.items())
+
+
+def test_a_movie_can_be_made_without_an_rss_key(client):
+    row = sequence(client, "ANIM_SPARK")
+    descriptor = client.game / "RssMoviesData.json"
+    original = descriptor.read_bytes()
+    # The id and descriptor are not used, so neither is checked.
+    body = {"asset": row["id"], "id": "", "path": "m/fx/Spark-rgba.mov", "descriptor": "", "movieFormat": "valpha", "declare": False}
+    result = client.post("/api/asset-report/movie", json=body)
+    assert result.status_code == 200, result.text
+    result = result.json()
+    movie = client.game / "m" / "fx" / "Spark-rgba.mov"
+    assert movie.is_file() and descriptor.read_bytes() == original
+    assert result["descriptor"] is None and result["entries"] == [] and result["asset"]
+    assert result["library"]["activity"][0]["message"] == "Made movie m/fx/Spark-rgba.mov from ANIM_SPARK"
+    operation = next(Path(result["library"]["backupPath"]).glob("*.json"))
+    assert {item["path"]: item["change"] for item in json.loads(operation.read_text())["files"]} == {"example/m/fx/Spark-rgba.mov": "created"}
+    restore = client.post("/api/backups/restore", json={"id": operation.stem})
+    assert restore.status_code == 200, restore.text
+    assert not movie.exists() and descriptor.read_bytes() == original
+
+
+def test_overwriting_gives_the_entries_naming_the_file_its_format(client):
+    row = sequence(client, "ANIM_SPARK")
+    movie = client.game / "m" / "fx" / "Spark-rgba.mov"
+    movie.parent.mkdir(parents=True)
+    movie.write_bytes(b"old opaque movie")
+    primary = client.game / "RssMoviesData.json"
+    primary.write_text('{\n    "movies": [\n        {\n            "id": "SPARK",\n            "path": "m/fx/Spark-rgba.mov",\n'
+                       '            "language": "en-GB"\n        },\n        {\n            "id": "OTHER",\n            "path": "other.mov"\n        }\n    ]\n}\n')
+    secondary = client.game / "RssData.json"
+    secondary.write_bytes(b"\xef\xbb\xbf" + b'{\r\n "movies": [\r\n  {"id": "SPARK_IT", "path": "m/fx/Spark-rgba.mov", "movieFormat": "halpha"}\r\n ]\r\n}\r\n')
+    originals = {path: path.read_bytes() for path in (movie, primary, secondary)}
+    body = {"asset": row["id"], "id": "", "path": "m/fx/Spark-rgba.mov", "descriptor": "", "movieFormat": "valpha",
+            "declare": False, "overwrite": True}
+    result = client.post("/api/asset-report/movie", json=body)
+    assert result.status_code == 200, result.text
+    result = result.json()
+    assert result["updated"] == 2
+    assert primary.read_text() == ('{\n    "movies": [\n        {\n            "id": "SPARK",\n            "path": "m/fx/Spark-rgba.mov",\n'
+                                   '            "movieFormat": "valpha",\n            "language": "en-GB"\n        },\n'
+                                   '        {\n            "id": "OTHER",\n            "path": "other.mov"\n        }\n    ]\n}\n')
+    assert secondary.read_bytes() == originals[secondary].replace(b'"halpha"', b'"valpha"')
+    assert result["library"]["activity"][0]["message"] == (
+        "Made movie m/fx/Spark-rgba.mov from ANIM_SPARK, replacing the existing file, and set 2 entries naming it to valpha")
+    operation = next(Path(result["library"]["backupPath"]).glob("*.json"))
+    assert {item["path"]: item["change"] for item in json.loads(operation.read_text())["files"]} == {
+        "example/RssMoviesData.json": "replaced", "example/RssData.json": "replaced", "example/m/fx/Spark-rgba.mov": "replaced"}
+    restore = client.post("/api/backups/restore", json={"id": operation.stem})
+    assert restore.status_code == 200, restore.text
+    assert all(path.read_bytes() == data for path, data in originals.items())
+
+
+def test_overwriting_with_an_opaque_movie_removes_the_format_and_declares_the_new_key_once(client):
+    row = sequence(client, "ANIM_SPARK")
+    movie = client.game / "m" / "fx" / "Spark.mov"
+    movie.parent.mkdir(parents=True)
+    movie.write_bytes(b"old packed movie")
+    primary = client.game / "RssMoviesData.json"
+    primary.write_text('{"movies": [{"id": "SPARK", "movieFormat": "valpha", "path": "m/fx/Spark.mov"}]}\n')
+    body = {"asset": row["id"], "id": "SPARK_NEW", "path": "m/fx/Spark.mov", "descriptor": "RssMoviesData.json",
+            "movieFormat": "opaque", "overwrite": True}
+    result = client.post("/api/asset-report/movie", json=body)
+    assert result.status_code == 200, result.text
+    assert result.json()["updated"] == 1
+    assert json.loads(primary.read_text())["movies"] == [{"id": "SPARK", "path": "m/fx/Spark.mov"},
+                                                          {"id": "SPARK_NEW", "path": "m/fx/Spark.mov"}]
+
+
+def test_overwriting_does_not_replace_a_folder(client):
+    row = sequence(client, "ANIM_SPARK")
+    (client.game / "m" / "fx" / "Spark-rgba.mov").mkdir(parents=True)
+    body = {"asset": row["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mov", "descriptor": "RssMoviesData.json",
+            "movieFormat": "valpha", "overwrite": True}
+    assert client.post("/api/asset-report/movie", json=body).status_code == 409
+
+
 @pytest.mark.parametrize(("movie_format", "encoded_size"), [
     ("valpha-top", (6, 8)),
     ("halpha", (12, 4)),

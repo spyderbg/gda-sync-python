@@ -365,15 +365,21 @@ export async function recreateMovie(body: {
  * plays once unless its Anim element sets loopCount, so the message says when the sequence loops otherwise. */
 export async function createMovie(body: {
   asset: string; id: string; path: string; descriptor: string; movieFormat: MovieFormat; fps?: number; crf: number; gopSize: number;
+  overwrite?: boolean; declare?: boolean;
 }, sequence: { id: string | null; loopCount: number }) {
   busy.value = 'movie';
   try {
-    const result = await api<{ library: LibraryResponse; asset: string | null; descriptor: string; line: number; entries: unknown[] }>('asset-report/movie', 'POST', body);
+    const result = await api<{ library: LibraryResponse; asset: string | null; descriptor: string | null; line: number | null; entries: unknown[]; updated: number }>('asset-report/movie', 'POST', body);
     applyLibrary(result.library);
     if (result.asset) ui.inspecting = result.asset;
+    const updated = result.updated ? ` ${result.updated} entr${result.updated === 1 ? 'y' : 'ies'} already naming it now declare${result.updated === 1 ? 's' : ''} its format, ${body.movieFormat}.` : '';
+    if (!result.descriptor) {
+      notify(`Made ${body.path}.${updated || ' It has no RSS key, so no view can name it until it is declared.'}`);
+      return true;
+    }
     const loop = sequence.loopCount === 1 ? '' : ` Set the element's loopCount to ${sequence.loopCount}: a movie plays once unless it does.`;
     const times = result.entries.length > 1 ? ` ${result.entries.length} times, for the sequence's resolutions and languages,` : '';
-    notify(`Made ${body.path} and declared it as ${body.id}${times} in ${result.descriptor}:${result.line}. Name ${body.id} in an Anim element's rssKey instead of ${sequence.id ?? 'the sequence'}.${loop}`);
+    notify(`Made ${body.path} and declared it as ${body.id}${times} in ${result.descriptor}:${result.line}. Name ${body.id} in an Anim element's rssKey instead of ${sequence.id ?? 'the sequence'}.${loop}${updated}`);
     return true;
   } catch (e) {
     notify((e as Error).message, true);

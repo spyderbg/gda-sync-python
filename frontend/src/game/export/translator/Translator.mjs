@@ -2510,6 +2510,11 @@ ${[...getterDefinitions, ...definitions].join('\n\n')}
 
   CppReturnOf(node) {
     if (ts.isIdentifier(node) && this.stringViews.has(this.checker.getSymbolAtLocation(node))) return 'std::string_view';
+    // a class's static constant, such as IExitGameView.PendingExit: its C++ type (static constexpr std::string_view)
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && this.index.Has(node.expression.text)) {
+      const type = this.index.FieldType(node.expression.text, node.name.text);
+      if (type) return type.replace(/\b(static|constexpr|inline|const)\b|&/g, '').trim();
+    }
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return null;
     const owner = node.expression.expression;
     const ownerName = owner.kind === ts.SyntaxKind.ThisKeyword ? this.className : this.checker.getTypeAtLocation(owner).symbol?.name;

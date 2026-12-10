@@ -31,6 +31,7 @@ import { CoinsBarView } from './Views/CoinsBarView';
 import { CoinsRoundOverlayView } from './Views/CoinsRoundOverlayView';
 import { CreditBarView } from './Views/CreditBarView';
 import { CreditsWinBarView } from './Views/CreditsWinBarView';
+import { ExitGameView } from './Views/ExitGameView';
 import { FreeRoundOverlayView } from './Views/FreeRoundOverlayView';
 import { FreeRoundRetriggerView } from './Views/FreeRoundRetriggerView';
 import { FreeSpinBarView } from './Views/FreeSpinBarView';
@@ -141,6 +142,7 @@ export class NordicTaleView extends BaseModule {
       new LinesView(),
       new StatusLineView(),
       new AutoPlayView(),
+      new ExitGameView(),
       new KnobsView(),
     );
     this.AddViews('menus', new BetMenuView(), new LanguageMenuView(), new SoundMenuView());

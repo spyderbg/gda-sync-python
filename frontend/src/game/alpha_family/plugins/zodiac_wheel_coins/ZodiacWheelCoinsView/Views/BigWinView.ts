@@ -1,6 +1,8 @@
 // Egt::Game::AlphaFamily::BigWinView (ZodiacWheelCoinsView/Views/BigWinView.h/.cpp): the big win's coins eruption
 // animation, with its sound.
 
+import type { uint32_t } from '@game/engine/GameCore/Common/Types';
+import type { ECurrencyPrize, FigureId, PaytableCoefficients } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.bridge';
 import { IAudioApi, type IAudioPlayback } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import { Unless } from '@game/engine/GameCore/Common/Defensive';
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
@@ -148,4 +150,13 @@ export class BigWinView extends BaseView implements IBigWinView {
 
     this.m_events.animating.Post();
   }
+
+  SetStakes(_totalBet: number, _lines: number) {}
+
+  SetPaytables(
+    _paytables: Map<ECurrencyPrize, PaytableCoefficients>,
+    _scatterFigures: Set<FigureId>,
+    _figureNames: Map<FigureId, string>,
+    _gameMultipliers: uint32_t[],
+  ) {}
 }

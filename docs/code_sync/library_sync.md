@@ -265,3 +265,4 @@ when the user asks. A `hat_libs` sync has no manifest entry, so this record is t
 | `def1924e4` | 2026-10-29 | `faa5f19a0` (2026-10-29) | checked 2026-11-12 | Nordic Rush's rename to Nordic Tale (games `beab58632`, synced at `d65ca5b45`): the pin has not moved |
 | `def1924e4` | 2026-10-29 | `faa5f19a0` (2026-10-29) | checked 2026-11-16 | Burning Crown's sync with the hold and spin library and Nordic Tale's Flash Spins (games `468193594`, synced at `2d0d392d8`): the pin has not moved |
 | `def1924e4` | 2026-10-29 | `faa5f19a0` (2026-10-29) | checked 2026-11-16 | Burning Hot Coins' sync with the info screen's VLT-21474 fix (games `a2e2aca0e`, synced at `2d0d392d8`): the pin has not moved |
+| `8350ba79a` | 2026-12-01 | `38bd2894f` (2026-12-02) | checked 2026-12-10 | Burning Crown's sync with the exit presentation (`IExitGameView`) and the libraries' changes to games `e9e4a2a61`: the pin moved 8 commits, none in the ported paths |

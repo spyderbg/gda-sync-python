@@ -3,6 +3,7 @@
 
 import { State } from '@game/engine/Fsm/Fsm';
 import { Currencies } from '@game/engine/Game/Math/Common.data';
+import { HwButtonLight, ICollectHwButton } from '@game/engine/Game/RuntimeImport/HwButtons.bridge';
 import { assert } from '@game/engine/GameCore/Common/Defensive';
 import type { int } from '@game/engine/GameCore/Common/Types';
 import { EgtALogCategoryClass, EgtATrace } from '@game/engine/GameCore/Log/LogCategory';
@@ -215,6 +216,10 @@ export class TetraRoundState extends State implements ITetraRound {
     if (collectTetraButton) {
       collectTetraButton.SetEnabled(enableInput);
       collectTetraButton.SetVisible(true);
+
+      // The cabinet's Collect button does what the on-screen one does (TetraRoundInputState); the view manager
+      // enables Collect for the coins round only, so it is set here after it
+      this.RuntimeGet(ICollectHwButton).SetButtonState({ enabled: enableInput, light: HwButtonLight.BlinkSlowA });
     }
 
     this.RuntimeGet(IExitGameSwButtonView).SetEnabled(false);

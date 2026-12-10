@@ -53,6 +53,7 @@ export abstract class ReelRoundPresentingState extends State {
       statics.HasAccumulatedReward = false;
       statics.HasSymbolsExpanded = false;
       statics.HasShowedFastLines = false;
+      statics.HasShownSpecialWinAnimation = false;
 
       this.CheckGroupStackedSymbolsAnimation();
       this.ShowPhase();
@@ -67,6 +68,7 @@ export abstract class ReelRoundPresentingState extends State {
     this.ReactOn(this.RuntimeGetConst(IReelsView.Events).symbolsExpanded, this.OnSymbolsExpanded);
 
     this.ReactOn(this.RuntimeGetConst(IBigWinView.Events).animatingDone, this.OnBigWinAnimatingDone);
+    this.ReactOn(this.RuntimeGetConst(IWinFiguresView.Events).animatingDone, this.OnSpecialWinAnimatingDone);
 
     const coinsBarViewEvents = this.RuntimeTryGetConst(ICoinsWinBarView.Events);
     if (coinsBarViewEvents) {
@@ -199,6 +201,7 @@ export abstract class ReelRoundPresentingState extends State {
     if (AssertIf(phase === null)) return;
 
     if (phase!.combinations.length === 0) {
+      this.Static(ReelRoundPresentingStatics).HasShownSpecialWinAnimation = true;
       this.Static(ReelRoundPresentingStatics).HasAccumulatedReward = true;
       this.Static(ReelRoundPresentingStatics).HasShowedFastLines = true;
 
@@ -239,6 +242,10 @@ export abstract class ReelRoundPresentingState extends State {
     const combinations = phase!.combinations;
     this.RuntimeGet(IStatusLineView).ShowCombinations(combinations, true);
     this.RuntimeGet(IInfoView).ShowCombinations(combinations);
+
+    // Special flag for when we have win combination but there is no bar accumulation
+    this.Static(ReelRoundPresentingStatics).HasShownSpecialWinAnimation =
+      summary.rewards.Get(Currency.Credits) > 0 || summary.rewards.Get(Currency.CoinsSpinEnergy) > 0;
     this.RuntimeGet(IWinFiguresView).ShowCombinations(combinations, false);
 
     const autoPlayEnabled = this.Parent(IGameManager).IsAutoPlayOn();
@@ -344,9 +351,20 @@ export abstract class ReelRoundPresentingState extends State {
   private OnWinAccumulationFinished(_value: number) {
     if (_value === 0) return this.Skip();
     this.Static(ReelRoundPresentingStatics).HasAccumulatedReward = true;
+    this.Static(ReelRoundPresentingStatics).HasShownSpecialWinAnimation = true;
     this.TryTransitToRoundEnding();
 
     return this.Forward();
+  }
+
+  private OnSpecialWinAnimatingDone() {
+    if (this.Static(ReelRoundPresentingStatics).HasShownSpecialWinAnimation) return this.Reject();
+
+    this.Static(ReelRoundPresentingStatics).HasShownSpecialWinAnimation = true;
+    this.Static(ReelRoundPresentingStatics).HasAccumulatedReward = true;
+    this.TryTransitToRoundEnding();
+
+    return this.Consume();
   }
 
   private FastForwardRewardAccumulation() {

@@ -2,10 +2,12 @@
 // IGameBackgroundView, IAutoPlayView, ITopperView (AlphaFamily/Views/*.bridge.h).
 
 import { Event } from '@game/engine/Core/Event';
+import type { uint32_t } from '@game/engine/GameCore/Common/Types';
 import { Interface } from '@game/engine/GameCore/RuntimeAccess';
 import type { ERoundTags } from '../Math/Common/Common.data';
 import { type IControlView, IControlViewEvents } from './BaseInterfaces/IControlView';
 import type { IThemeView } from './BaseInterfaces/IThemeView';
+import type { ECurrencyPrize, FigureId, PaytableCoefficients } from './IInfoView.bridge';
 
 export interface ITetraRoundOverlayView extends IControlView {
   ShowIntro(): void;
@@ -26,6 +28,14 @@ export interface IBigWinView extends IControlView {
   ApplyPhase(todo_useSpecificType: string): void;
   Clear(): void;
   ShowAnimation(roundTag: ERoundTags): void;
+
+  SetStakes(totalBet: number, lines: number): void;
+  SetPaytables(
+    paytables: Map<ECurrencyPrize, PaytableCoefficients>,
+    scatterFigures: Set<FigureId>,
+    figureNames: Map<FigureId, string>,
+    gameMultipliers: uint32_t[],
+  ): void;
 }
 
 export class IBigWinViewEvents extends IControlViewEvents {

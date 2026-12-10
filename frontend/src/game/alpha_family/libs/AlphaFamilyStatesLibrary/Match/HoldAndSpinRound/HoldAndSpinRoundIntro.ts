@@ -8,6 +8,7 @@ import { IGameManager } from '@game/alpha_family/libs/AlphaFamily/States/IGameMa
 import { IHoldAndSpinRound, IHoldAndSpinRoundIntro, IHoldAndSpinRoundStarting } from '@game/alpha_family/libs/AlphaFamily/States/Match/IHoldAndSpinRound';
 import { IHoldAndSpinRoundInfoView } from '@game/alpha_family/libs/AlphaFamily/Views/IHoldAndSpinRoundInfoView.bridge';
 import { IHoldAndSpinRoundOverlayView } from '@game/alpha_family/libs/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge';
+import { ILinesView } from '@game/alpha_family/libs/AlphaFamily/Views/ILinesView.bridge';
 
 export class HoldAndSpinRoundIntroState extends State {
   static Interfaces = [IHoldAndSpinRoundIntro];
@@ -20,6 +21,7 @@ export class HoldAndSpinRoundIntroState extends State {
     if (this.HasIntro()) {
       this.Parent(IHoldAndSpinRound).SetupViews({ disableInfoButton: true, featureStarted: false });
       this.RuntimeGet(IHoldAndSpinRoundOverlayView).ShowIntro();
+      this.RuntimeGet(ILinesView).ClearLines();
     } else {
       this.TransitLater(this.ToRoundInput());
     }
@@ -35,6 +37,8 @@ export class HoldAndSpinRoundIntroState extends State {
 
     this.ReactOn(this.RuntimeGetConst(IHoldAndSpinRoundOverlayView.Events).introMidway, this.OnIntroMidway);
     this.ReactOn(this.RuntimeGetConst(IHoldAndSpinRoundInfoView.Events).introFinished, this.OnInfoIntroFinished);
+
+    this.ReactOn(this.RuntimeGetConst(IHoldAndSpinRoundOverlayView.Events).startSWButtonPressed, this.OnStartHwButtonPressed);
   }
 
   private HasIntro() {

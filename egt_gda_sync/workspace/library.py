@@ -40,7 +40,7 @@ from egt_gda_sync.images.png import PNG_SIGNATURE
 from egt_gda_sync.workspace import backups
 from egt_gda_sync.sync.rss_declare import KINDS, asset_files, asset_kinds, asset_name, build_entry, descriptor_targets, entry_paths, kind_options, used_values
 from egt_gda_sync.sync.rss_edit import (add_declaration, declaration_keys, parse as parse_json_source, remove_declarations,
-                                       remove_movie_format, set_view_positions, walk)
+                                       remove_movie_format, set_movie_format, set_view_positions, walk)
 from egt_gda_sync.sync import rss_refactor
 from egt_gda_sync.sync.rss_jobs import SyncJobs
 from egt_gda_sync.images.image_cache import CACHE_FILE
@@ -1105,10 +1105,12 @@ class Library:
                 }}
 
     def create_movie(self, asset: str, movie_id: str, path: str, descriptor: str, movie_format: str,
-                     fps: float | None = None, crf: int = DEFAULT_CRF, gop_size: int = DEFAULT_GOP_SIZE) -> dict:
+                     fps: float | None = None, crf: int = DEFAULT_CRF, gop_size: int = DEFAULT_GOP_SIZE,
+                     overwrite: bool = False, declare: bool = True) -> dict:
         """Encode an image sequence of the newest asset report as a new movie file of the game folder (path, relative to
-        it, which must not exist), and declare it in a descriptor that holds Movie entries, under a new id, so a view's
-        Anim element can name it instead of the sequence. The sequence and its frames stay. The descriptor it replaces is
+        it, which must not exist unless overwrite replaces the file there, whose previous version is saved in the
+        backups), and, unless declare is False, declare it in a descriptor that holds Movie entries, under a new id, so a
+        view's Anim element can name it instead of the sequence; without it, movie_id and descriptor are unused. The sequence and its frames stay. The descriptor it replaces is
         saved in the backups, and the movie is recorded as created, so undoing the operation removes both. Then generate
         the asset report again. Returns the library, the movie's asset id in the new report, and its entries: one for
         each resolution and language of the ImageSequence entries of the sequence's id that have its frames, with them."""
@@ -1116,74 +1118,126 @@ class Library:
             self.require_folders("destination")
             workspace_id, entry = self._active_workspace()
             row, game, documents, frames = self._sequence_asset(asset)
-            if not re.fullmatch(r"[A-Za-z0-9_.\-]+", movie_id or ""):
-                raise AppError("A movie id is letters, digits, underscores, dots and hyphens", 400)
-            variants = self._movie_variants(row, game, documents, frames)
-            if self._key_taken(self._resource_keys(documents), movie_id, variants):
-                raise AppError(f"{movie_id} is the id of another resource of the game with the same resolution and language", 409)
+            variants = []
+            if declare:
+                if not re.fullmatch(r"[A-Za-z0-9_.\-]+", movie_id or ""):
+                    raise AppError("A movie id is letters, digits, underscores, dots and hyphens", 400)
+                variants = self._movie_variants(row, game, documents, frames)
+                if self._key_taken(self._resource_keys(documents), movie_id, variants):
+                    raise AppError(f"{movie_id} is the id of another resource of the game with the same resolution and language", 409)
             relative_path = path.strip().replace("\\", "/")
             if not relative_path or relative_path.startswith("/") or Path(relative_path).suffix.lower() not in (".mov", ".mp4"):
                 raise AppError("The movie's path is a .mov or .mp4 file in the game folder", 400)
             targets = {item.relative_to(game).as_posix(): item for item in descriptor_targets(documents, KINDS["Movie"], game)}
-            if descriptor not in targets:
+            if declare and descriptor not in targets:
                 raise AppError(f"{descriptor} is not a descriptor of the game that holds movies", 400)
             resources = os.path.realpath(self._comparison(workspace_id, entry)[1]["resources_dir"])
             game_relative = os.path.relpath(game, resources)
             movie = safe_path(resources, os.path.join(game_relative, *relative_path.split("/")), create_parents=False)
             if not contained(str(game), movie):
                 raise AppError("The movie's path is a .mov or .mp4 file in the game folder", 400)
-            if os.path.lexists(movie):
+            replacing = os.path.lexists(movie)
+            if replacing and not (overwrite and os.path.isfile(movie) and not os.path.islink(movie)):
                 raise AppError(f"{relative_path} exists already", 409)
-            descriptor_relative = os.path.relpath(targets[descriptor], resources)
-            target = safe_path(resources, descriptor_relative)
-            entries = [{"id": movie_id, "path": relative_path, **({"movieFormat": movie_format} if movie_format != "opaque" else {}), **variant}
-                       for variant in variants]
-            new_entry = entries[0]
-            try:
-                data = Path(target).read_bytes()
-                bom = data.startswith(b"\xef\xbb\xbf")
-                text, line = add_declaration(data[3 if bom else 0:].decode("utf-8"), KINDS["Movie"].list, new_entry)
-                for item in entries[1:]:
-                    text = add_declaration(text, KINDS["Movie"].list, item)[0]
-                parse_dataclass(DOCUMENT_TYPES[Path(target).name], json.loads(text), descriptor)
-            except (UnicodeDecodeError, ValueError) as error:
-                raise AppError(error_message(error), 400) from error
+            previous = file_hash(movie) if replacing else None
+            entries, new_entry, line = [], None, None
+            # The descriptors this changes, by their files: their bytes now and after.
+            changes: dict[str, tuple[bytes, bytes]] = {}
+            if declare:
+                descriptor_relative = os.path.relpath(targets[descriptor], resources)
+                target = safe_path(resources, descriptor_relative)
+                entries = [{"id": movie_id, "path": relative_path, **({"movieFormat": movie_format} if movie_format != "opaque" else {}), **variant}
+                           for variant in variants]
+                new_entry = entries[0]
+                try:
+                    data = Path(target).read_bytes()
+                    bom = data.startswith(b"\xef\xbb\xbf")
+                    text, line = add_declaration(data[3 if bom else 0:].decode("utf-8"), KINDS["Movie"].list, new_entry)
+                    for item in entries[1:]:
+                        text = add_declaration(text, KINDS["Movie"].list, item)[0]
+                    parse_dataclass(DOCUMENT_TYPES[Path(target).name], json.loads(text), descriptor)
+                except (UnicodeDecodeError, ValueError) as error:
+                    raise AppError(error_message(error), 400) from error
+                changes[target] = (data, (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
+            # The entries that already name a replaced file get the format it is made in.
+            updated = 0
+            if replacing:
+                resolved_movie = Path(movie).resolve()
+                for document_path, document in documents.items():
+                    if not any((game / item.path).resolve() == resolved_movie for item in getattr(document, KINDS["Movie"].list, ())):
+                        continue
+                    path_to_change = safe_path(resources, os.path.relpath(document_path, resources))
+                    data = changes[path_to_change][0] if path_to_change in changes else Path(path_to_change).read_bytes()
+                    current = changes[path_to_change][1] if path_to_change in changes else data
+                    bom = current.startswith(b"\xef\xbb\xbf")
+                    try:
+                        text, count = set_movie_format(Path(document_path), current[3 if bom else 0:].decode("utf-8"), game,
+                                                       resolved_movie, movie_format)
+                    except (UnicodeDecodeError, ValueError) as error:
+                        raise AppError(error_message(error), 400) from error
+                    if count:
+                        updated += count
+                        changes[path_to_change] = (data, (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
             movie_parent = os.path.dirname(movie)
             existing_parent = movie_parent
             while not os.path.isdir(existing_parent):
                 existing_parent = os.path.dirname(existing_parent)
+            # A file being replaced stays until the new one is complete and the old one is in the backups.
+            encoded = Path(movie).with_name(f".egt-gda-sync-{uuid.uuid4()}{Path(movie).suffix}") if replacing else Path(movie)
             try:
-                facts = encode_movie(frames, row["sequence"]["frameTime"], movie_format, Path(movie),
+                facts = encode_movie(frames, row["sequence"]["frameTime"], movie_format, encoded,
                                      fps=fps, crf=crf, gop_size=gop_size)
             except (OSError, ValueError) as error:
                 _remove_empty_folders(movie_parent, existing_parent)
                 raise AppError(f"The movie could not be made: {error_message(error)}", 400) from error
             folder = backups.new_operation(self.backup_path)
             movie_relative = _portable(os.path.relpath(movie, resources))
+            written: list[str] = []
             try:
-                if Path(target).read_bytes() != data:
-                    raise AppError(f"{descriptor} changed while the movie was made. Try again.", 409)
-                backup = os.path.join(folder, descriptor_relative)
-                os.makedirs(os.path.dirname(backup), exist_ok=True)
-                _copy_exclusive(target, backup)
-                _write_file(target, (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
+                for path_to_change, (data, _replacement) in changes.items():
+                    if Path(path_to_change).read_bytes() != data:
+                        raise AppError(f"{os.path.relpath(path_to_change, game)} changed while the movie was made. Try again.", 409)
+                if replacing and (not os.path.isfile(movie) or file_hash(movie) != previous):
+                    raise AppError(f"{relative_path} changed while the movie was made. Try again.", 409)
+                for path_to_save in [*changes, *([movie] if replacing else [])]:
+                    backup = os.path.join(folder, os.path.relpath(path_to_save, resources))
+                    os.makedirs(os.path.dirname(backup), exist_ok=True)
+                    _copy_exclusive(path_to_save, backup)
+                for path_to_change, (_data, replacement) in changes.items():
+                    _write_file(path_to_change, replacement)
+                    written.append(path_to_change)
+                if replacing:
+                    shutil.copymode(movie, encoded)
+                    os.replace(encoded, movie)
             except BaseException:
-                os.unlink(movie)
+                for path_to_change in reversed(written):
+                    _write_file(path_to_change, changes[path_to_change][0])
+                encoded.unlink(missing_ok=True)
                 _remove_empty_folders(movie_parent, existing_parent)
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
             label = row["sequence"]["id"] or os.path.basename(row["resource"])
             times = f" {len(entries)} times" if len(entries) > 1 else ""
-            message = f"Made movie {movie_id} ({relative_path}) from {label}, declared{times} in {descriptor}"
-            self._record("edit", message, [_portable(descriptor_relative), movie_relative], os.path.getsize(movie))
+            replaced = ", replacing the existing file" if replacing else ""
+            if declare:
+                message = f"Made movie {movie_id} ({relative_path}{replaced}) from {label}, declared{times} in {descriptor}"
+            else:
+                message = f"Made movie {relative_path} from {label}{replaced}"
+            if updated:
+                message += f", and set {updated} {'entry' if updated == 1 else 'entries'} naming it to {movie_format}"
+            changed = [*(_portable(os.path.relpath(path_to_change, resources)) for path_to_change in changes), movie_relative]
+            self._record("edit", message, changed, os.path.getsize(movie))
             backups.write_manifest(folder, action="edit", message=message, root=resources,
                                    workspace={"id": workspace_id, "name": entry.get("name", workspace_id)},
-                                   created=[{"path": movie_relative, "sha256": file_hash(movie)}])
+                                   created=[] if replacing else [{"path": movie_relative, "sha256": file_hash(movie)}])
             rows = self._write_asset_report()["assets"]
-            found = next((item for item in rows if any(_portable(use["descriptor"]) == descriptor and use["type"] == "Movie"
-                                                       and use.get("id") == movie_id for use in item["requiredBy"])), None)
-            return {"library": self.scan(), "asset": found["id"] if found else None, "descriptor": descriptor, "line": line,
-                    "entry": new_entry, "entries": entries, "movie": facts}
+            if declare:
+                found = next((item for item in rows if any(_portable(use["descriptor"]) == descriptor and use["type"] == "Movie"
+                                                           and use.get("id") == movie_id for use in item["requiredBy"])), None)
+            else:
+                found = next((item for item in rows if os.path.realpath(item.get("resourcePath") or "") == os.path.realpath(movie)), None)
+            return {"library": self.scan(), "asset": found["id"] if found else None, "descriptor": descriptor if declare else None, "line": line,
+                    "entry": new_entry, "entries": entries, "movie": facts, "updated": updated}
 
         return self._exclusive(operation)
 

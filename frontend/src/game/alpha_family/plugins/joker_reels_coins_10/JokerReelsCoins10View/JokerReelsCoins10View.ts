@@ -32,6 +32,7 @@ import { CoinsBarView } from './Views/CoinsBarView';
 import { CoinsRoundOverlayView } from './Views/CoinsRoundOverlayView';
 import { CreditBarView } from './Views/CreditBarView';
 import { CreditsWinBarView } from './Views/CreditsWinBarView';
+import { ExitGameView } from './Views/ExitGameView';
 import { GambleRoundOverlayView } from './Views/GambleRoundOverlayView';
 import { GambleRoundView } from './Views/GambleRoundView';
 import { GameBackgroundView } from './Views/GameBackgroundView';
@@ -97,7 +98,11 @@ export class JokerReelsCoins10View extends BaseModule {
   }
 
   private Draw(drawList: DrawList) {
-    for (const view of this.m_views) view.Draw(drawList);
+    const minLayerIndexToDraw = this.FindMaxOpaqueIndex();
+    for (let index = Math.max(minLayerIndexToDraw, 0); index < this.m_views.length; ++index) {
+      const view = this.m_views[index];
+      view.Draw(drawList);
+    }
   }
 
   private HandleOsEvent(event: TouchEventData) {
@@ -132,6 +137,7 @@ export class JokerReelsCoins10View extends BaseModule {
       new LinesView(),
       new StatusLineView(),
       new AutoPlayView(),
+      new ExitGameView(),
       new KnobsView(),
     );
     this.AddViews('menus', new BetMenuView(), new LanguageMenuView(), new SoundMenuView());
@@ -150,5 +156,14 @@ export class JokerReelsCoins10View extends BaseModule {
       new ExitGameSwButtonView(),
     );
     this.AddViews('overlay', new CoinsRoundOverlayView(), new WheelRoundOverlayView(), new GambleRoundOverlayView(), new BigWinView());
+  }
+
+  private FindMaxOpaqueIndex() {
+    for (let maxIndex = this.m_views.length - 1; maxIndex >= 0; --maxIndex) {
+      if (this.m_views[maxIndex].IsOpaqueFullScreen()) {
+        return maxIndex;
+      }
+    }
+    return -1;
   }
 }

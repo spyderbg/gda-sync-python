@@ -1,16 +1,20 @@
 // Egt::Game::AlphaFamily::BigWinView (NordicTaleView/Views/BigWinView.h/.cpp): the big win's coins eruption
-// animation, with its sound, and the major and grand prizes' animations with the prize (the info screen's FormatPrize).
+// animation, with its sound, and the major and grand prizes' animations with the prize (FormatPrize, from the stakes and
+// paytables the view manager sets).
 // Once a prize's animation has faded in, the view covers the screen (IsOpaqueFullScreen) until it ends.
+
+import { ILocalization } from '@game/engine/Game/RuntimeImport/ILocalization';
 
 import { IAudioApi, type IAudioPlayback } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import { Unless } from '@game/engine/GameCore/Common/Defensive';
+import type { int, uint32_t } from '@game/engine/GameCore/Common/Types';
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import { make_sentinel, sentinel } from '@game/hat_libs/egt_hpp/sentinel';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
 import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement';
 import { ERoundTags } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
-import { IInfoView } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.bridge';
+import { ECurrencyPrize, type FigureId, type PaytableCoefficients } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.bridge';
 import { IBigWinView, IBigWinViewEvents } from '@game/alpha_family/libs/AlphaFamily/Views/IOverlayViews.bridge';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
 
@@ -55,6 +59,10 @@ export class BigWinView extends BaseView implements IBigWinView {
   private m_actionGrandPrize = new tweeny.tween_action();
 
   private m_coinsEruptionPlayback: IAudioPlayback | null = null;
+
+  private m_betPerLine = 1;
+  private m_lines = 1;
+  private m_paytables: Map<ECurrencyPrize, PaytableCoefficients> = new Map();
 
   constructor() {
     super(BigWinViewId);
@@ -155,9 +163,7 @@ export class BigWinView extends BaseView implements IBigWinView {
         animWinMajor.Rewind();
         animWinMajor.Play();
 
-        const infoScreen = this.RuntimeGet(IInfoView);
-        const textWin = this.m_elementsList.Get(TextWinPrizeId, TextElement);
-        textWin.SetText(infoScreen.FormatPrize!(36, 2));
+        this.UpdatePrizeText();
 
         this.m_elementsList.SetHidden(false, ElementsMajorPrizeIds);
       });
@@ -185,9 +191,7 @@ export class BigWinView extends BaseView implements IBigWinView {
         animWinGrand.Rewind();
         animWinGrand.Play();
 
-        const infoScreen = this.RuntimeGet(IInfoView);
-        const textWin = this.m_elementsList.Get(TextWinPrizeId, TextElement);
-        textWin.SetText(infoScreen.FormatPrize!(37, 3));
+        this.UpdatePrizeText();
 
         this.m_elementsList.SetHidden(false, ElementsGrandPrizeIds);
       });
@@ -227,17 +231,13 @@ export class BigWinView extends BaseView implements IBigWinView {
         break;
       case EMode.MajorPrize:
         {
-          const infoScreen = this.RuntimeGet(IInfoView);
-          const textWin = this.m_elementsList.Get(TextWinPrizeId, TextElement);
-          textWin.SetText(infoScreen.FormatPrize!(36, 2));
+          this.UpdatePrizeText();
           tweeny.start(this.m_actionMajorPrize, 'BigWinView/MajorPrize');
         }
         break;
       case EMode.GrandPrize:
         {
-          const infoScreen = this.RuntimeGet(IInfoView);
-          const textWin = this.m_elementsList.Get(TextWinPrizeId, TextElement);
-          textWin.SetText(infoScreen.FormatPrize!(37, 3));
+          this.UpdatePrizeText();
           tweeny.start(this.m_actionGrandPrize, 'BigWinView/GrandPrize');
         }
         break;
@@ -270,5 +270,55 @@ export class BigWinView extends BaseView implements IBigWinView {
     }
 
     this.m_events.animating.Post();
+  }
+
+  SetStakes(totalBet: number, lines: number) {
+    this.m_betPerLine = lines !== 0 ? Math.trunc(totalBet / lines) : totalBet;
+    this.m_lines = lines;
+  }
+
+  SetPaytables(
+    paytables: Map<ECurrencyPrize, PaytableCoefficients>,
+    _scatterFigures: Set<FigureId>,
+    _figureNames: Map<FigureId, string>,
+    _gameMultipliers: uint32_t[],
+  ) {
+    this.m_paytables = paytables;
+  }
+
+  private FormatPrize(figId: FigureId, count: int) {
+    let winBase = 0;
+    if (this.m_paytables.has(ECurrencyPrize.Credits)) {
+      const paytable = this.m_paytables.get(ECurrencyPrize.Credits)!;
+      const winCoefficients = paytable.get(figId);
+      if (winCoefficients !== undefined) {
+        winBase = winCoefficients[count];
+      }
+    } else if (this.m_paytables.has(ECurrencyPrize.CoinsSpinEnergy)) {
+      const paytable = this.m_paytables.get(ECurrencyPrize.CoinsSpinEnergy)!;
+      const winCoefficients = paytable.get(figId);
+      if (winCoefficients !== undefined) {
+        winBase = winCoefficients[count];
+      }
+    }
+    const prizeInCents = winBase * this.m_betPerLine * this.m_lines;
+    return this.RuntimeGetConst(ILocalization).FormatNumber(prizeInCents);
+  }
+
+  private UpdatePrizeText() {
+    if (Unless(this.m_elementsList.IsLoaded())) return;
+
+    const [figId, count] = ((): [FigureId, int] => {
+      switch (this.m_mode) {
+        case EMode.MajorPrize: return [36, 2];
+        case EMode.GrandPrize: return [37, 3];
+        case EMode.None:
+        case EMode.CoinsEruption:
+        default: return [0, 0];
+      }
+    })();
+    if (count === 0) return;
+
+    this.m_elementsList.Get(TextWinPrizeId, TextElement).SetText(this.FormatPrize(figId, count));
   }
 }

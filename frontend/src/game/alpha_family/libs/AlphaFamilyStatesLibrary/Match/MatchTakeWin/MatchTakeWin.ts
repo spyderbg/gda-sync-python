@@ -41,6 +41,7 @@ export class MatchTakeWinState extends State {
     this.ReactOn(this.RuntimeGetConst(ICollectHwButton.Events).buttonPressedEvent, this.TakeWin);
     this.ReactOn(this.RuntimeGetConst(IAutoPlayHwButton.Events).buttonPressedEvent, this.TakeWinFast);
     this.ReactOn(this.RuntimeGetConst(IExitHwButton.Events).buttonPressedEvent, this.TakeWinAndExit);
+    this.ReactOn(this.RuntimeGetConst(ICashoutHwButton.Events).buttonPressedEvent, this.TakeWinAndCashout);
     this.ReactOn(this.RuntimeGetConst(IGambleHwButton.Events).buttonPressedEvent, this.EnterGamble);
 
     // sw button
@@ -88,6 +89,12 @@ export class MatchTakeWinState extends State {
 
   private TakeWinAndExit() {
     this.Parent(ISystemManager).RequestPendingExit();
+
+    return this.TakeWin();
+  }
+
+  private TakeWinAndCashout() {
+    this.Parent(ISystemManager).RequestPendingCashout();
 
     return this.TakeWin();
   }

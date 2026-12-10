@@ -16,6 +16,7 @@ import { ISystemManager } from '@game/alpha_family/libs/AlphaFamily/States/ISyst
 import { IViewManager } from '@game/alpha_family/libs/AlphaFamily/States/IViewManager';
 import { IIdle } from '@game/alpha_family/libs/AlphaFamily/States/Idle/IIdle';
 import { IMatch } from '@game/alpha_family/libs/AlphaFamily/States/Match/IMatch';
+import { IExitGameView } from '@game/alpha_family/libs/AlphaFamily/Views/IExitGameView.bridge';
 import { IExitGameSwButtonView, IResponsibleSwButtonView } from '@game/alpha_family/libs/AlphaFamily/Views/SwButtonViews.bridge';
 
 export class IdleState extends State {
@@ -34,7 +35,8 @@ export class IdleState extends State {
     }
 
     if (this.Parent(ISystemManager).HasPendingExit()) {
-      this.RuntimeGet(IExitGameSwButtonView).SimulateButtonPress();
+      this.Parent(ISystemManager).RequestPendingExit();
+      this.RuntimeGet(IExitGameView).StartPresentingExit(IExitGameView.PendingExit);
     }
 
     if (this.RuntimeGetConst(IResponsibleGaming).HasPendingResponsibleGamingWarning()) {
@@ -58,13 +60,15 @@ export class IdleState extends State {
 
   private AttachCallbacks() {
     this.ReactOn(this.RuntimeGetConst(IExitGameSwButtonView.Events).buttonPressedEvent, this.OnExitGameSwButtonPressed);
-    this.ReactOn(this.RuntimeGetConst(IExitGameSwButtonView.Events).exitPresentingFinished, this.OnExitPresentingFinished);
+
     this.ReactOn(this.RuntimeGetConst(IResponsibleSwButtonView.Events).buttonPressedEvent, this.OnResponsibleSwButtonPressed);
 
     this.ReactOn(this.RuntimeGetConst(IStartHwButton.Events).buttonPressedEvent, this.OnStartHwButtonPressed);
     this.ReactOn(this.RuntimeGetConst(IAutoPlayHwButton.Events).buttonPressedEvent, this.OnAutoPlayHwButtonPressed);
     this.ReactOn(this.RuntimeGetConst(IExitHwButton.Events).buttonPressedEvent, this.OnExitHwButtonPressed);
     this.ReactOn(this.RuntimeGetConst(ICashoutHwButton.Events).buttonPressedEvent, this.OnCashoutHwButtonPressed);
+
+    this.ReactOn(this.RuntimeGetConst(IExitGameView.Events).finishedPresentingExit, this.OnExitPresentingFinished);
 
     this.ReactOn(this.RuntimeGetConst(IWallet.Events).onCashoutEnd, this.OnCashoutEnd);
     this.ReactOn(this.RuntimeGetConst(IWallet.Events).onCashoutStart, this.OnCashoutStart);
@@ -127,13 +131,16 @@ export class IdleState extends State {
   }
 
   OnExitHwButtonPressed() {
-    this.RuntimeGet(IExitGameSwButtonView).SimulateButtonPress();
+    this.Parent(ISystemManager).RequestPendingExit();
+    this.RefreshViews();
+    this.RuntimeGet(IExitGameView).StartPresentingExit(IExitGameView.ExitHwButton);
     return this.Consume();
   }
 
   OnExitGameSwButtonPressed() {
     this.Parent(ISystemManager).RequestPendingExit();
     this.RefreshViews();
+    this.RuntimeGet(IExitGameView).StartPresentingExit(IExitGameView.ExitGameSwButton);
     return this.Consume();
   }
 

@@ -729,7 +729,7 @@ export class InfoView extends BaseView implements IInfoView {
     this.AdjustPageWintablePrizes();
   }
 
-  FormatPrize(figId: FigureId, count: number) {
+  private FormatPrize(figId: FigureId, count: number) {
     let winBase = 0;
     if (this.m_data.paytables.has(ECurrencyPrize.Credits)) {
       const paytable = this.m_data.paytables.get(ECurrencyPrize.Credits)!;

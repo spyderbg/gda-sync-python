@@ -330,7 +330,8 @@ class RemoveAssetBody(_Body):
 
 class MovieBody(_Body):
     """A movie made from an image sequence of the asset report: its new id, its path relative to the game folder, the
-    descriptor that declares it, relative to the game folder, its format, and optional FPS, CRF, and GOP size overrides."""
+    descriptor that declares it, relative to the game folder, its format, optional FPS, CRF, and GOP size overrides,
+    whether it replaces a file already at its path, and whether it is declared under the id (else only the file is made)."""
     asset: Text4K
     id: Text4K
     path: Text4K
@@ -339,6 +340,8 @@ class MovieBody(_Body):
     fps: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)] | None = None
     crf: Annotated[int, Field(strict=True, ge=MIN_CRF, le=MAX_CRF)] = DEFAULT_CRF
     gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] = DEFAULT_GOP_SIZE
+    overwrite: bool = False
+    declare: bool = True
 
 
 class RecreateMovieBody(_Body):
@@ -819,7 +822,8 @@ def create_app(
     @app.post("/api/asset-report/movie")
     def create_movie(body: MovieBody) -> dict:
         return library.create_movie(body.asset, body.id, body.path, body.descriptor, body.movieFormat,
-                                    fps=body.fps, crf=body.crf, gop_size=body.gopSize)
+                                    fps=body.fps, crf=body.crf, gop_size=body.gopSize, overwrite=body.overwrite,
+                                    declare=body.declare)
 
     @app.get("/api/asset-report/movie-file")
     def recreate_movie_options(asset: Annotated[str, Query(max_length=4096)],

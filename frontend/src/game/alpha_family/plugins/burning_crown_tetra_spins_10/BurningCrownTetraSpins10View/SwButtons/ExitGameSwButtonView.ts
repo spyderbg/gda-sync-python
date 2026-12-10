@@ -1,9 +1,7 @@
 // Egt::Game::AlphaFamily::ExitGameSwButtonView (BurningCrownTetraSpins10View/SwButtons/ExitGameSwButtonView.h/.cpp): the
-// home button: requests the exit, then tells the game when the exit has been presented. In the Tetra theme the button
-// stays drawn while the state hides its view, though disabled, as the Tetra match does not exit.
+// home button, which requests the exit (ExitGameView presents it). In the Tetra theme the button stays drawn while the
+// state hides its view, though disabled, as the Tetra match does not exit.
 
-import { CountdownTimer } from '@game/engine/Game/Utils/CountdownTimer';
-import { IAudioApi } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import type { DrawList } from '@game/engine/GameVideoCtrl/DrawList';
 import { ButtonElement } from '@game/engine/GameVideoCtrl/ViewElements/ButtonElement';
@@ -15,18 +13,8 @@ import { ThemeLayout } from '../ThemeLayout';
 
 const ExitGameSwButtonViewId = 'ExitGameSwButtonView';
 const ButtonExitGameId = 'button_exit_game';
-const SoundExitId = 'SOUND_PANEL_SUPREME_COMMON_GAMES_EXIT';
-const DelayBeforeExit = 800;
-
-enum EExitPresentingState {
-  Idle,
-  InProgress,
-  Finished,
-}
 
 export class ExitGameSwButtonView extends ButtonView<IExitGameSwButtonViewEvents> {
-  protected m_presentingState = EExitPresentingState.Idle;
-  protected m_exitTimer = new CountdownTimer();
   private readonly m_themeLayout = new ThemeLayout(this.m_elementsList, tweeny.ref(this, 'm_theme'));
 
   constructor() {
@@ -42,24 +30,6 @@ export class ExitGameSwButtonView extends ButtonView<IExitGameSwButtonViewEvents
   Deinit() {
     this.DeinitElementsList();
     super.Deinit();
-  }
-
-  Process() {
-    super.Process();
-    if (this.m_presentingState === EExitPresentingState.InProgress && this.m_exitTimer.IsExpired()) {
-      this.m_events.exitPresentingFinished.Post();
-      this.m_presentingState = EExitPresentingState.Finished;
-    }
-  }
-
-  SimulateButtonPress() {
-    if (this.m_presentingState === EExitPresentingState.Finished) this.m_presentingState = EExitPresentingState.Idle;
-    if (this.m_presentingState !== EExitPresentingState.Idle) return;
-    super.SimulateButtonPress();
-    this.RuntimeGet(IAudioApi).Play(SoundExitId);
-    this.m_exitTimer.SetDuration(DelayBeforeExit);
-    this.m_exitTimer.Start();
-    this.m_presentingState = EExitPresentingState.InProgress;
   }
 
   ReloadElementsList() {

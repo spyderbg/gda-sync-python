@@ -36,8 +36,8 @@
   "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
  },
  "alpha_family/modules/AlphaInspiredModules.json": {
-  "sha256": "e6b4069e925aaef521e1aa72d405b78eb7b9922281ecaa3f247ccb27774084ef",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "a99ab6a6e458889d437c762f06288302bbb14d603a264559fb6b9b68407d0e76",
+  "commit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671"
  },
  "alpha_family/modules/AlphaPlaygroundModules_QA.json": {
   "sha256": "19ab04150b1d0b1fa51213f1d49fc10ee0c037c77492b9f80af557ca860374b6",
@@ -96,8 +96,8 @@
   "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
  },
  "burning_crown_tetra_spins_10/modules/ModuleManager_Inspired.json": {
-  "sha256": "9fb09aaa7668ea96519f30fabfd72ee99586e5b718f60d8f6f9c269ce09359d7",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "cf37a3fa1813c756adaa1710cfae971813f0824e7784808402f7588e9a91f950",
+  "commit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671"
  },
  "burning_crown_tetra_spins_10/modules/ModuleManager_Playground.json": {
   "sha256": "4f91aa95c2d9ca2ab889804cd646b9a7523bdb73e47ae76bd6030b6f2991e341",

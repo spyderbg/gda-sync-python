@@ -23,6 +23,7 @@ import { StubCoinsWinBarView } from './Views/StubCoinsWinBarView';
 import { StubCreditBarView } from './Views/StubCreditBarView';
 import { StubCreditsWinBarView } from './Views/StubCreditsWinBarView';
 import { StubExitGameSwButtonView } from './Views/StubExitGameSwButtonView';
+import { StubExitGameView } from './Views/StubExitGameView';
 import { StubExtraFreeSpinBarView } from './Views/StubExtraFreeSpinBarView';
 import { StubExtraRoundOverlayView } from './Views/StubExtraRoundOverlayView';
 import { StubExtraSpinBarView } from './Views/StubExtraSpinBarView';
@@ -109,6 +110,7 @@ export class AlphaFamilyAutomationView extends BaseModule {
       this.m_views.push(new StubSoundVolumeSwButtonView());
       this.m_views.push(new StubStatusLineView());
       this.m_views.push(new StubAutoPlayView());
+      this.m_views.push(new StubExitGameView());
       this.m_views.push(new StubStopSingleReelSwButtonView());
       this.m_views.push(new StubWheelRoundOverlayView());
       this.m_views.push(new StubWheelRoundView());

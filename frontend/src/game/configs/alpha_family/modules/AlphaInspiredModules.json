@@ -6,6 +6,9 @@
   "modules": [
     {
       "name": "InspiredVideo",
+      "initAfter": [
+        "InspiredIntegration"
+      ],
       "space": "Egt::Integration::Inspired",
       "header": "Egt/InspiredVideo/InspiredVideo.h",
       "config": {
@@ -14,10 +17,10 @@
           "title": "InspiredMain",
           "x": 0,
           "y": 0,
-          "w": 1440,
-          "h": 900,
+          "w": 1680,
+          "h": 1050,
           "resizable": false,
-          "fullscreen": false,
+          "fullscreen": true,
           "vsync": false
         },
         "info": {
@@ -25,12 +28,24 @@
           "title": "InspiredInfo",
           "x": 0,
           "y": 0,
-          "w": 1440,
-          "h": 900,
+          "w": 1680,
+          "h": 1050,
           "resizable": false,
-          "fullscreen": false,
+          "fullscreen": true,
           "vsync": true
-        }
+        },
+        "viewports": [
+          {
+            "type": "main",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1080
+          },
+          {
+            "type": "info",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1080
+          }
+        ]
       }
     },
     {
@@ -42,6 +57,13 @@
       ],
       "config": {
         "swap": true
+      }
+    },
+    {
+      "override": true,
+      "name": "ResourceManager",
+      "config": {
+        "integration": "inspired"
       }
     },
     {
@@ -99,9 +121,9 @@
       }
     },
     {
-      "name": "AlphaFamilyGameflow",
-      "space": "Egt::Integration::AlphaFamily",
-      "header": "Egt/AlphaFamilyGameflow/AlphaFamilyGameflow.h"
+      "name": "InspiredAlphaFamilyGameflow",
+      "space": "Egt::Integration::Inspired::AlphaFamily",
+      "header": "Egt/InspiredAlphaFamilyGameflow/InspiredAlphaFamilyGameflow.h"
     },
     {
       "name": "AlphaFamilyBridge",

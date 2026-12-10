@@ -28,6 +28,8 @@ export class IHoldAndSpinRoundOverlayViewEvents extends IControlViewEvents {
 
   readonly outroMidway = new Event();
   readonly outroFinished = new Event();
+
+  readonly startSWButtonPressed = new Event();
 }
 
 export const IHoldAndSpinRoundOverlayView = Interface<IHoldAndSpinRoundOverlayView, IHoldAndSpinRoundOverlayViewEvents>('IHoldAndSpinRoundOverlayView');

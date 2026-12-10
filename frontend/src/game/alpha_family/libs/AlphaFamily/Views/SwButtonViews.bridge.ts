@@ -14,9 +14,7 @@ export interface ISwButtonBase extends IControlView, IButtonView, IThemeView {
 
 export type SwButtonToken<T extends ISwButtonBase = ISwButtonBase, E = IButtonViewEvents> = InterfaceToken<T, E>;
 
-export class IExitGameSwButtonViewEvents extends IButtonViewEvents {
-  readonly exitPresentingFinished = new Event();
-}
+export class IExitGameSwButtonViewEvents extends IButtonViewEvents {}
 
 export const IExitGameSwButtonView: SwButtonToken<ISwButtonBase, IExitGameSwButtonViewEvents> = Interface('IExitGameSwButtonView');
 export const IInfoSwButtonView: SwButtonToken = Interface('IInfoSwButtonView');

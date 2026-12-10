@@ -9,6 +9,7 @@ import { ECurrencyPrize, type FigureId, type IInfoView, IInfoView as IInfoViewTo
 import { EInfoViewPageType } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.data';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
 import { IResources } from '@game/engine/Game/RuntimeExport/IResources';
+import { IAudioApi } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import { ILocalization } from '@game/engine/Game/RuntimeImport/ILocalization';
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import { BrowserOnly } from '@game/engine/GameCore/Common/BrowserOnly';
@@ -25,6 +26,7 @@ import type { InfoViewConfig } from './InfoView.data';
 const InfoViewId = 'InfoView';
 
 const RtfInfoId = 'rtf_info';
+const SoundInfoNextPageId = 'SOUND_PANEL_SUPREME_NEXTPAGE';
 
 // The help screen RTF (project.rtf, page "wintable") names these figures differently from the math.
 const MathToRtfFigureNames: Map<string, string> = new Map([
@@ -510,6 +512,7 @@ export class InfoView extends BaseView implements IInfoView {
       : orderedInfoPages[currentPageIndex + 1];
 
     if (!this.m_elementsList.IsLoaded()) return;
+    this.RuntimeGet(IAudioApi).Play(SoundInfoNextPageId);
     const rtf = this.m_elementsList.Get(RtfInfoId, RtfElement);
     rtf.RefreshPage(this.m_config.infoPageToRtfPage[this.m_nextPage]!);
     tweeny.start(this.m_actionNextPage, 'InfoView::ShowNextPage');

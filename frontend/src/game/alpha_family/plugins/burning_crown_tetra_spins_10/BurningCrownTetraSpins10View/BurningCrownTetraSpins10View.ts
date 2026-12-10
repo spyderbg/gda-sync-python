@@ -26,6 +26,7 @@ import { BetMenuView } from './Views/BetMenuView';
 import { BigWinView } from './Views/BigWinView';
 import { CreditBarView } from './Views/CreditBarView';
 import { CreditsWinBarView } from './Views/CreditsWinBarView';
+import { ExitGameView } from './Views/ExitGameView';
 import { GameBackgroundView } from './Views/GameBackgroundView';
 import { KnobsView } from './Views/KnobsView';
 import { LanguageMenuView } from './Views/LanguageMenuView';
@@ -92,7 +93,11 @@ export class BurningCrownTetraSpins10View extends BaseModule {
   }
 
   private Draw(drawList: DrawList) {
-    for (const view of this.m_views) view.Draw(drawList);
+    const minLayerIndexToDraw = this.FindMaxOpaqueIndex();
+    for (let index = Math.max(minLayerIndexToDraw, 0); index < this.m_views.length; ++index) {
+      const view = this.m_views[index];
+      view.Draw(drawList);
+    }
   }
 
   private HandleOsEvent(event: TouchEventData) {
@@ -132,6 +137,7 @@ export class BurningCrownTetraSpins10View extends BaseModule {
       new LinesView(),
       new StatusLineView(),
       new AutoPlayView(),
+      new ExitGameView(),
       new KnobsView(),
     );
     this.AddViews('menus', new BetMenuView(), new LanguageMenuView(), new SoundMenuView());
@@ -151,5 +157,14 @@ export class BurningCrownTetraSpins10View extends BaseModule {
     );
     this.AddViews('tetra', new TetraSpinBarView(), new TetraRoundOverlayView());
     this.AddViews('', new BigWinView());
+  }
+
+  private FindMaxOpaqueIndex() {
+    for (let maxIndex = this.m_views.length - 1; maxIndex >= 0; --maxIndex) {
+      if (this.m_views[maxIndex].IsOpaqueFullScreen()) {
+        return maxIndex;
+      }
+    }
+    return -1;
   }
 }

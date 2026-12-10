@@ -22,6 +22,7 @@ import { IHoldAndSpinRoundInfoView } from '@game/alpha_family/libs/AlphaFamily/V
 import { IHoldAndSpinRoundOverlayView } from '@game/alpha_family/libs/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge';
 import { EReelsOverlayType, IReelsOverlayView } from '@game/alpha_family/libs/AlphaFamily/Views/IReelsOverlayView.bridge';
 import { IReelsView } from '@game/alpha_family/libs/AlphaFamily/Views/IReelsView.bridge';
+import { ISoundVolumeSwButtonView } from '@game/alpha_family/libs/AlphaFamily/Views/SwButtonViews.bridge';
 import { HoldAndSpinRoundStorage } from './HoldAndSpinRound.data';
 
 export class HoldAndSpinRoundState extends State implements IHoldAndSpinRound {
@@ -131,6 +132,11 @@ export class HoldAndSpinRoundState extends State implements IHoldAndSpinRound {
       if (barView) {
         barView.ShowCompleted(options.showLastPhaseSpinsCompletedAnimated);
       }
+    }
+
+    const volumeSWButton = this.RuntimeTryGet(ISoundVolumeSwButtonView);
+    if (volumeSWButton) {
+      volumeSWButton.SetEnabled(false);
     }
   }
 

@@ -175,6 +175,44 @@ def remove_movie_format(descriptor: Path, text: str, game_dir: Path, movie: Path
     return result
 
 
+def set_movie_format(descriptor: Path, text: str, game_dir: Path, movie: Path, movie_format: str) -> tuple[str, int]:
+    """Give every Movie entry for this file the format: its movieFormat replaced, or added after its path, laid out like
+    its other members; an opaque movie has none, so it is removed. Returns the text and how many entries it changed."""
+    root = parse(text)
+    movies = root.member("movies")
+    edits: list[tuple[int, int, str]] = []  # replaced spans of the text, and what replaces them
+    removed = set()
+    for index, entry in movies.members if movies and movies.kind == "list" else ():
+        path = entry.member("path") if entry.kind == "object" else None
+        if path is None or not isinstance(path.value, str) or (game_dir / path.value).resolve() != movie:
+            continue
+        # JSON reads the last of repeated keys.
+        current = next((node for key, node in reversed(entry.members) if key == "movieFormat"), None)
+        if movie_format == "opaque":
+            if current is not None:
+                removed.add(("movies", index, "movieFormat"))
+        elif current is None:
+            position = next(position for position, (_key, node) in enumerate(entry.members) if node is path)
+            if position + 1 < len(entry.members):
+                separator = text[path.end:entry.members[position + 1][1].member_start]
+            elif position > 0:
+                separator = text[entry.members[position - 1][1].end:path.member_start]
+            else:
+                separator = ", "
+            edits.append((path.end, path.end, f'{separator}"movieFormat": {json.dumps(movie_format)}'))
+        elif current.value != movie_format:
+            edits.append((current.start, current.end, json.dumps(movie_format)))
+    changed = len(edits) + len(removed)
+    # Only an opaque movie removes, and only another format edits, so the two never mix.
+    if removed:
+        text = without(text, root, removed)
+    for start, end, replacement in sorted(edits, reverse=True):
+        text = text[:start] + replacement + text[end:]
+    if changed:
+        parse_dataclass(DOCUMENT_TYPES[descriptor.name], json.loads(text), str(descriptor))
+    return text, changed
+
+
 def remove_declarations(descriptor: Path, text: str, rows: list[dict], game_dir: Path) -> tuple[str, dict[str, int]]:
     """A descriptor's text without the declarations of the given rows of the GDA sync report, and how many members
     each row lost. The result must still be a descriptor of its type."""

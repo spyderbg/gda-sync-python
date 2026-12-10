@@ -6,7 +6,7 @@ import {busy, copy, createMovie, movieOptions, recreateMovie, recreateMovieOptio
 import AppModal from './AppModal.vue';
 
 // Make an image sequence into a movie, as the games' win animations were made by hand: its frames encoded by FFmpeg as
-// H.264 at the chosen frame rate, in a file of the game folder, declared in RssMoviesData.json under a new RSS key.
+// H.264 at the chosen frame rate, in a file of the game folder, declared in RssMoviesData.json under a new RSS key unless that is unticked.
 // Opened for a movie, it recreates the file from an image sequence or the movie's own frames, keeping its path and RSS keys.
 const props = defineProps<{ row: ReportAsset }>();
 const emit = defineEmits<{ close: [] }>();
@@ -48,6 +48,10 @@ const crfQuality = computed(() => {
 });
 const gopSize = ref<number | string>('');
 const descriptor = ref('');
+// Replace a file already at the path instead of refusing it; the replaced file is saved in the backups.
+const overwrite = ref(false);
+// Declare the movie under a new RSS key in the descriptor, or only make its file.
+const declare = ref(true);
 const name = computed(() => props.row.sequence?.id ?? splitPath(props.row.resource).name);
 const outputPath = computed(() => path.value.trim().replaceAll('\\', '/'));
 const container = computed(() => outputPath.value.match(/\.(mov|mp4)$/i)?.[1].toLowerCase());
@@ -133,7 +137,7 @@ function chooseFormat(value: MovieFormat) {
 const problems = computed(() => {
   const result: string[] = [];
   if (!options.value) return result;
-  if (creation.value) {
+  if (creation.value && declare.value) {
     const id = key.value.trim();
     if (!id) result.push('The movie needs an RSS key.');
     else if (!/^[A-Za-z0-9_.-]+$/.test(id)) result.push('An RSS key is letters, digits, underscores, dots and hyphens.');
@@ -151,7 +155,7 @@ const problems = computed(() => {
   if (!container.value) result.push('The path is a .mov or .mp4 file in the game folder.');
   if (!validFps.value) result.push('Enter a frame rate greater than zero.');
   if (gopArgument.value === undefined) result.push(`Enter a whole keyframe interval from 0 to ${number(options.value.maxGopSize)} frames.`);
-  if (creation.value && !descriptor.value) result.push('The game has no RssMoviesData.json to declare the movie in.');
+  if (creation.value && declare.value && !descriptor.value) result.push('The game has no RssMoviesData.json to declare the movie in.');
   return result;
 });
 // One Movie entry for each ImageSequence entry of the sequence's id with its frames, with its resolution and language.
@@ -191,7 +195,8 @@ async function create() {
   }
   const body = {
     asset: props.row.id, id: key.value.trim(), path: outputPath.value, descriptor: descriptor.value,
-    movieFormat: format.value, fps: fpsOverride.value, crf: crf.value, gopSize: gopArgument.value
+    movieFormat: format.value, fps: fpsOverride.value, crf: crf.value, gopSize: gopArgument.value, overwrite: overwrite.value,
+    declare: declare.value
   };
   if (await createMovie(body, {id: options.value.sequenceId, loopCount: options.value.loopCount})) emit('close');
 }
@@ -264,16 +269,22 @@ async function create() {
         </div>
         <div v-if="!recreating" class="movie-field">
           <label class="movie-label" for="movie-key">RSS key</label>
-          <input id="movie-key" v-model="key" class="form-control form-control-sm movie-code" required maxlength="200"
-                 spellcheck="false" autocomplete="off">
+          <input id="movie-key" v-model="key" class="form-control form-control-sm movie-code" :required="declare"
+                 :disabled="!declare" maxlength="200" spellcheck="false" autocomplete="off">
+          <label class="movie-check">
+            <input id="movie-declare" v-model="declare" type="checkbox"> Add a new RSS key
+          </label>
         </div>
         <div class="movie-field">
           <label class="movie-label" for="movie-path">Path</label>
           <input id="movie-path" v-model="path" class="form-control form-control-sm movie-code" required
                  :readonly="recreating" maxlength="1000" spellcheck="false" autocomplete="off"
-                 :aria-describedby="variantsLabel ? 'movie-path-variants' : undefined">
-          <small v-if="variantsLabel" id="movie-path-variants" class="movie-field-note movie-variants text-muted">Declared
+                 :aria-describedby="variantsLabel && declare ? 'movie-path-variants' : undefined">
+          <small v-if="variantsLabel && declare" id="movie-path-variants" class="movie-field-note movie-variants text-muted">Declared
             for {{ variantsLabel }}</small>
+          <label v-if="!recreating" class="movie-check">
+            <input id="movie-overwrite" v-model="overwrite" type="checkbox"> Overwrite the existing file
+          </label>
         </div>
         <div class="movie-field">
           <label class="movie-label" for="movie-fps">Frames per second</label>
@@ -312,13 +323,13 @@ async function create() {
           <small v-if="needsNativeSupport" id="movie-alpha-note" class="movie-field-note text-muted">Plays with alpha in
             GDA Sync. Native playback requires renderer support for this layout.</small>
         </div>
-        <div v-if="creation && creation.descriptors.length > 1" class="movie-field">
+        <div v-if="creation && declare && creation.descriptors.length > 1" class="movie-field">
           <label class="movie-label" for="movie-descriptor">Descriptor</label>
           <select id="movie-descriptor" v-model="descriptor" class="form-control form-control-sm">
             <option v-for="item in creation.descriptors" :key="item" :value="item">{{ item }}</option>
           </select>
         </div>
-        <section v-if="!recreating" aria-labelledby="movie-entry-heading">
+        <section v-if="!recreating && declare" aria-labelledby="movie-entry-heading">
           <div class="movie-preview-heading">
             <h6 id="movie-entry-heading" class="movie-heading">{{ descriptor || 'RssMoviesData.json' }} · movies<template
                 v-if="entries.length > 1"> · {{ entries.length }} entries</template></h6>
@@ -349,6 +360,9 @@ async function create() {
     <div class="modal-footer movie-footer">
       <span v-if="removingAlpha" class="text-muted">The movie and its declarations will be updated to remove alpha. Previous versions are saved in your backups.</span>
       <span v-else-if="recreating" class="text-muted">The recreated movie keeps its path and RSS keys. Its previous version is saved in your backups.</span>
+      <span v-else-if="!declare" class="text-muted">The sequence stays and no RSS key is added. {{ overwrite
+          ? 'A file already at the path is replaced and saved in your backups, and the entries naming it get its format.' : 'Undoing removes the movie.' }}</span>
+      <span v-else-if="overwrite" class="text-muted">The sequence stays. A file already at the path is replaced, and the entries naming it get its format. The previous versions are saved in your backups.</span>
       <span v-else class="text-muted">The sequence stays. The descriptor's previous version is saved in your backups, and undoing removes the movie.</span>
       <button type="button" class="btn btn-primary btn-sm" :disabled="!options || !!problems.length || !!busy || reading"
               @click="create">
@@ -414,6 +428,16 @@ async function create() {
 
 .movie-variants {
   text-transform: none;
+}
+
+.movie-check {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #4a4a4a;
 }
 
 .movie-code {
