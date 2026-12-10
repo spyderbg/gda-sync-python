@@ -95,7 +95,12 @@ export class MovieElement extends IAnimationClip {
     return this.m_started && !!this.m_player && !this.m_player.ended;
   }
 
+  /** The duration of one pass, in milliseconds: the movie's as the backend read it from the file, as C++'s player knows
+   * it from when the element is made, since views time their tweens by it as soon as their elements are loaded, before
+   * the video player has loaded the file; else the video player's, once it knows it. */
   GetDuration() {
+    const declared = this.m_resource?.duration ?? 0;
+    if (declared > 0) return declared * 1000;
     const duration = this.m_player?.duration ?? 0;
     return Number.isFinite(duration) ? duration * 1000 : 0;
   }

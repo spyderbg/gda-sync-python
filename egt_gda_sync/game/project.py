@@ -9,7 +9,9 @@ reads it.
   a game it has no copy of, such as one being imported; a workspace without the folder has none here.
 - Its descriptors: every *Data.json of the game folder and the descriptors they include, with each entry's paths
   resolved to files: the images, image sequences (their {N-M} frames expanded), fonts, text styles, audio events,
-  IData (math, view configs) and ElementsList entries (views) the game loads by id.
+  IData (math, view configs) and ElementsList entries (views) the game loads by id. A movie's entry has its duration in
+  seconds, as its container declares it: C++ opens a movie when its element is made and knows its duration from then
+  on, which views time their tweens by, while the browser's video player knows it only once it has loaded the file.
 - Its JSON data: an IData or view file, by its path relative to the game folder, inside the resources folder.
 - The stamps of its files (when each last changed), which the browser game polls to reload a view whose file changed,
   as the C++ game's FileWatch module does.
@@ -34,11 +36,13 @@ import subprocess
 import tempfile
 import threading
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
 from egt_gda_sync.app.errors import AppError
+from egt_gda_sync.assets.movies import describe_movie
 from egt_gda_sync.game.layout_trace import AUDIT_ENV, CONTEXT_ENV, changed_files, fingerprint, view_snapshot
 from egt_gda_sync.sync.rss_sync import expand_path, load_documents
 from egt_gda_sync.workspace.library import Library, contained, safe_path
@@ -141,7 +145,7 @@ class GameProject:
             name = os.path.relpath(path, game)
             for listed in DESCRIPTOR_LISTS:
                 for entry in getattr(document, listed, None) or ():
-                    descriptors[listed].append(_entry(entry, game, name))
+                    descriptors[listed].append(_entry(entry, game, name, listed))
         return {
             "workspace": {"id": workspace_id, "name": workspace["game_name"]},
             "gamePath": str(game),
@@ -879,9 +883,10 @@ def game_source_path(file: str) -> str:
     return path
 
 
-def _entry(entry, game: Path, descriptor: str) -> dict:
+def _entry(entry, game: Path, descriptor: str, descriptor_list: str = "") -> dict:
     """A descriptor entry as plain data, with the descriptor that declares it and its paths resolved: file for a path,
-    files for an audio event's samples, and each frame of an image sequence expanded to a file with its source."""
+    files for an audio event's samples, each frame of an image sequence expanded to a file with its source, and a movie's
+    duration."""
     item = _plain(entry)
     item["descriptor"] = descriptor
     if isinstance(item.get("path"), str):
@@ -891,7 +896,28 @@ def _entry(entry, game: Path, descriptor: str) -> dict:
                           for frame in item["frames"] for path in expand_path(frame["path"])]
     if "samples" in item:
         item["files"] = [str((game / sample).resolve()) for sample in item["samples"]]
+    if descriptor_list == "movies":
+        duration = _movie_duration(item.get("file"))
+        if duration:
+            item["duration"] = duration
     return item
+
+
+def _movie_duration(file: str | None) -> float | None:
+    """A movie's duration in seconds, as its container declares it, or None when it cannot be read."""
+    if not file:
+        return None
+    try:
+        info = os.stat(file)
+    except OSError:
+        return None
+    return _movie_duration_of(file, info.st_mtime_ns, info.st_size)
+
+
+@lru_cache(maxsize=1024)
+def _movie_duration_of(file: str, _mtime_ns: int, _size: int) -> float | None:
+    """A movie's duration, by its file and when it changed and its size, so that a changed movie is read again."""
+    return describe_movie(file).get("movie", {}).get("duration") or None
 
 
 def _plain(value):

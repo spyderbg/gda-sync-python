@@ -35,6 +35,9 @@ export interface RssMovie extends RssEntry {
   path: string;
   file: string;
   movieFormat?: string;
+  /** Its duration in seconds, as its container declares it (the backend's): C++'s player knows it from when the
+   * element is made, the browser's video player only once it has loaded the file. */
+  duration?: number;
 }
 
 export interface RssFont extends RssEntry {

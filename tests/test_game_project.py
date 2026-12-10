@@ -84,6 +84,26 @@ def test_the_project_has_the_modules_config_and_the_descriptors_entries_with_the
     assert {"RssImagesData.json", "RssIData.json"} <= set(project["descriptorFiles"])
 
 
+def test_a_movies_entry_has_its_duration_as_its_container_declares_it(client):
+    # C++ knows a movie's duration from when its element is made, and views time their tweens by it then; the browser's
+    # video player knows it only once it has loaded the file, so the descriptors carry it.
+    cv2 = pytest.importorskip("cv2")
+    import numpy as np  # pylint: disable=import-outside-toplevel
+
+    (client.game / "m").mkdir()
+    writer = cv2.VideoWriter(str(client.game / "m" / "splash.mov"), cv2.VideoWriter_fourcc(*"mp4v"), 20, (16, 16))
+    if not writer.isOpened():
+        pytest.skip("OpenCV cannot write a movie here")
+    for index in range(10):
+        writer.write(np.full((16, 16, 3), index * 20, np.uint8))
+    writer.release()
+    (client.game / "RssMoviesData.json").write_text(json.dumps({"movies": [
+        {"id": "SPLASH", "path": "m/splash.mov", "movieFormat": "valpha"}, {"id": "MISSING", "path": "m/missing.mov"}]}))
+    movies = {movie["id"]: movie for movie in client.get("/api/game/project").json()["descriptors"]["movies"]}
+    assert movies["SPLASH"]["duration"] == 0.5
+    assert "duration" not in movies["MISSING"]
+
+
 def test_json_data_of_the_resources_is_read_and_nothing_else(client):
     assert client.get("/api/game/data", params={"file": "math/rules.json"}).json() == {"rowsCount": 3}
     assert client.get("/api/game/data", params={"file": "math/broken.json"}).status_code == 415
