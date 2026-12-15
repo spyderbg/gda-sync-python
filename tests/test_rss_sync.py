@@ -13,8 +13,9 @@ import re
 
 from egt_gda_sync.sync.rss_jobs import SyncJobs, report_name
 from egt_gda_sync.sync.rss_sync import (
-    DDS_HEADER_END, Config, compare, declared_path_lines, load_documents, make_config, mip_chain_only_differs,
+    DDS_HEADER_END, Config, compare, declared_path_lines, descriptor_paths, load_documents, make_config, mip_chain_only_differs,
 )
+from egt_gda_sync.sync.rss_schemas import RssData, document_type
 from egt_gda_sync.app.server import create_app
 from tests.conftest import session_headers
 from tests.fixtures.bc7_dds import create_bc7_dds
@@ -206,6 +207,24 @@ def test_finds_the_line_of_every_audio_sample(tmp_path):
                           '      "one\\u0020sample.wav",\n      "two.wav"\n    ]}\n  ]\n}\n')
     document = load_documents(game)[descriptor]
     assert list(declared_path_lines(descriptor, document)) == [("one sample.wav", 4, None), ("two.wav", 5, None)]
+
+
+def test_a_descriptor_is_typed_by_its_lists_not_by_its_file_name(tmp_path):
+    # Nordic Tale's AllRssData.json includes RssImagesSeqDataToMovies.json, which holds image sequences.
+    game = tmp_path / "example"
+    game.mkdir()
+    (game / "AllRssData.json").write_text('{"include": ["RssImagesSeqDataToMovies.json", "Extra.json", "Empty.json"]}')
+    (game / "RssImagesSeqDataToMovies.json").write_text(
+        '{"imagesSeq": [{"id": "seq", "frameTime": 42, "loopCount": 1, "frames": [{"path": "f_{0-1}.dds"}]}]}')
+    (game / "Extra.json").write_text('{"idatas": [], "audioEvents": []}')
+    (game / "Empty.json").write_text("{}")
+    documents = {path.name: type(document).__name__ for path, document in load_documents(game).items()}
+    assert documents == {"AllRssData.json": "AllRssData", "RssImagesSeqDataToMovies.json": "RssImagesSeqData",
+                         "Extra.json": "RssAudioData", "Empty.json": "RssData"}
+    assert descriptor_paths(game) == {(game / name).resolve() for name in documents}
+    assert document_type({"images": [], "elements": []}, "x") is RssData
+    with pytest.raises(ValueError, match="not a resource descriptor: unknown fields: name"):
+        document_type({"name": "View", "elements": []}, "x")
 
 
 def test_dds_files_that_differ_only_in_mip_levels_count_as_identical(tmp_path):

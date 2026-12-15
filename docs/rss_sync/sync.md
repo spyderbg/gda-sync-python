@@ -115,9 +115,12 @@ Everything below happens inside `compare(config)`, preceded by `load_config`.
 
 1. Find every file matching `*Data.json` anywhere under the game directory (recursive, sorted).
    The glob matches any name that *ends* in `Data.json`.
-2. For each one, load it. The file name selects the schema from `DOCUMENT_TYPES` in `schemas.py`
-   (`AllRssData.json`, `RssAudioData.json`, `RssImagesData.json`, ..., `RssData.json`). A name that
-   matches the glob but is not in that table raises `unsupported resource descriptor: <path>`.
+2. For each one, load it. Its content selects the schema, not its file name (`document_type` in
+   `schemas.py`): the first of `DESCRIPTOR_TYPES`, the narrowest first, whose fields hold every key of
+   the document and whose required fields the document has. `{"imagesSeq": [...]}` is an
+   `RssImagesSeqData` whatever the file is called (Nordic Tale's `RssImagesSeqDataToMovies.json`),
+   `{"include": [...]}` an `AllRssData`, and an empty document an `RssData`. A document with a key no
+   descriptor type has raises `not a resource descriptor: unknown fields: ...`.
 3. Parse with the strict parser (`parse_dataclass`):
    - the JSON value must be an object;
    - unknown fields are rejected (`unknown fields: ...`), so a new field in a descriptor breaks the

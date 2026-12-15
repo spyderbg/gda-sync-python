@@ -351,6 +351,55 @@ def test_an_odd_size_is_padded_with_transparent_pixels(tmp_path):
     assert {item.name for item in tmp_path.iterdir()} == {"f.png", "out.mp4"}
 
 
+
+def movie_size(path: Path) -> tuple[int, int]:
+    capture = cv2.VideoCapture(str(path))
+    try:
+        return int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    finally:
+        capture.release()
+
+
+@pytest.mark.parametrize(("movie_format", "encoded"), [("valpha", (12, 16)), ("halpha-left", (24, 8)), ("opaque", (12, 8))])
+def test_a_movie_can_be_scaled_to_another_size(client, movie_format, encoded):
+    spark = sequence(client, "ANIM_SPARK")["id"]
+    options = client.get("/api/asset-report/movie", params={"asset": spark}).json()
+    assert (options["width"], options["height"], options["maxSize"]) == (6, 4, 8192)
+    response = client.post("/api/asset-report/movie", json={
+        "asset": spark, "id": "ANIM_SPARK_MOVIE", "path": "m/spark.mov", "descriptor": "RssMoviesData.json",
+        "movieFormat": movie_format, "width": 12, "height": 8})
+    assert response.status_code == 200, response.text
+    assert response.json()["movie"]["width"] == 12 and response.json()["movie"]["height"] == 8
+    assert movie_size(client.game / "m/spark.mov") == encoded
+
+
+def test_an_odd_scaled_size_is_padded(tmp_path):
+    path = tmp_path / "f.png"
+    path.write_bytes(cv2.imencode(".png", np.full((4, 6, 4), 255, np.uint8))[1].tobytes())
+    facts = encode_movie([(path, None)], 100, "valpha", tmp_path / "out.mov", size=(3, 5))
+    assert (facts["width"], facts["height"], facts["padded"]) == (4, 6, True)
+    assert movie_size(tmp_path / "out.mov") == (4, 12)
+
+
+def test_scaling_keeps_the_mask_and_premultiplied_picture_apart():
+    image = np.zeros((4, 4, 4), np.uint8)
+    image[:, :2] = (255, 0, 0, 255)
+    pixels = np.frombuffer(movie_frame(image, "valpha", 8, 8, (8, 8)), np.uint8).reshape(16, 8, 3)
+    picture, mask = pixels[:8], pixels[8:]
+    # The picture stays premultiplied, no brighter than its mask, and takes no color from the transparent pixels.
+    assert picture[:, 1:3, 0].min() >= 250 and mask[:, 1:3].min() >= 250 and picture[..., 1:].max() == 0
+    assert (picture[..., 0].astype(int) - mask[..., 0]).max() <= 1 and mask[:, 5:7].max() == 0
+
+
+@pytest.mark.parametrize("size", [{"width": 12}, {"height": 8}, {"width": 0, "height": 8}, {"width": 12, "height": 8193},
+                                  {"width": 12.5, "height": 8}])
+def test_an_invalid_size_is_rejected_before_creating_a_movie(client, size):
+    response = client.post("/api/asset-report/movie", json={
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/spark.mov",
+        "descriptor": "RssMoviesData.json", "movieFormat": "valpha", **size})
+    assert response.status_code == 400, response.text
+    assert not (client.game / "m").exists()
+
 def made_movie(client, movie_format="valpha") -> tuple[str, Path]:
     response = client.post("/api/asset-report/movie", json={
         "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mov",
@@ -390,6 +439,21 @@ def test_recreating_a_movie_replaces_only_its_file(client, own_frames):
     manifests = [json.loads(path.read_text()) for path in backup.glob("*.json")]
     assert [{"path": "example/m/fx/Spark-rgba.mov", "change": "replaced"}] in [item["files"] for item in manifests]
 
+
+
+@pytest.mark.parametrize(("own_frames", "movie_format", "encoded"), [
+    # A 3 × 3 picture is padded to 4 × 4, with its mask below it for valpha.
+    (False, "valpha", (4, 8)), (True, "valpha", (4, 8)), (True, "opaque", (4, 4)),
+])
+def test_recreating_can_scale_the_picture(client, own_frames, movie_format, encoded):
+    asset, movie = made_movie(client)
+    source = asset if own_frames else sequence(client, "ANIM_SPARK")["id"]
+    options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": source}).json()
+    assert (options["width"], options["height"]) == (6, 4)
+    response = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": source, "movieFormat": movie_format, "fps": 25, "width": 3, "height": 3})
+    assert response.status_code == 200, response.text
+    assert movie_size(movie) == encoded
 
 def test_a_movie_cannot_rearrange_its_packed_alpha_or_use_frames_that_do_not_fit(client):
     asset, movie = made_movie(client)

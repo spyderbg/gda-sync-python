@@ -15,6 +15,7 @@ import { make_sentinel, sentinel } from '@game/hat_libs/egt_hpp/sentinel';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
 import { BaseElement } from '@game/engine/GameVideoCtrl/ViewElements/BaseElement';
+import type { ElementsList } from '@game/engine/GameVideoCtrl/ViewElements/ElementsList';
 import { ImageElement } from '@game/engine/GameVideoCtrl/ViewElements/ImageElement';
 import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement';
 import {
@@ -31,6 +32,30 @@ const HoldAndSpinRoundInfoViewId = 'HoldAndSpinRoundInfoView';
 
 // intro
 const AnimIntroBackgroundId = 'anim_intro_background';
+const AnimIntroBackgroundBodyId = 'anim_intro_background_body';
+
+function PlayAlphaMoviePart(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  body.SetHidden(true);
+  body.Stop();
+  alpha.SetHidden(false);
+  alpha.Stop();
+  alpha.Rewind();
+  alpha.Play();
+}
+
+function PlayRgbMovieBody(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  alpha.SetHidden(true);
+  alpha.Stop();
+  body.SetHidden(false);
+  body.Stop();
+  body.Rewind();
+  body.Play();
+}
+
 // main loop
 const AnimMainBackgroundId = 'anim_main_background';
 const AnimShieldId = 'anim_shield';
@@ -143,6 +168,7 @@ const ElementsOutroIds = [
   TextCollectedShieldsValueId];
 const ElementsAllIds = [
   AnimIntroBackgroundId,
+  AnimIntroBackgroundBodyId,
   AnimMainBackgroundId,
   AnimTubeIntroBackgroundId,
   ImageAllPrizesInEuroId,
@@ -329,6 +355,11 @@ export class HoldAndSpinRoundInfoView extends BaseView implements IHoldAndSpinRo
   // IHoldAndSpinRoundInfoView
   ShowIntro() {
     if (this.m_mode === EMode.Intro) return;
+
+    if (!this.m_elementsList.IsLoaded()) {
+      this.m_events.introFinished.Post();
+    }
+
     this.m_oldMode = this.m_mode;
     this.m_mode = EMode.Intro;
     this.AdjustMode();
@@ -336,6 +367,11 @@ export class HoldAndSpinRoundInfoView extends BaseView implements IHoldAndSpinRo
 
   ShowMain() {
     if (this.m_mode === EMode.Main) return;
+
+    if (!this.m_elementsList.IsLoaded()) {
+      this.m_events.mainFinished.Post();
+    }
+
     this.m_oldMode = this.m_mode;
     this.m_mode = EMode.Main;
     this.AdjustMode();
@@ -343,13 +379,18 @@ export class HoldAndSpinRoundInfoView extends BaseView implements IHoldAndSpinRo
 
   ShowOutro() {
     if (this.m_mode === EMode.Outro) return;
+
+    if (!this.m_elementsList.IsLoaded()) {
+      this.m_events.outroFinished.Post();
+    }
+
     this.m_oldMode = this.m_mode;
     this.m_mode = EMode.Outro;
     this.AdjustMode();
   }
 
   ShowComets(infos: SymbolViewInfos) {
-    if (!infos.length) {
+    if (!infos.length || !this.m_elementsList.IsLoaded()) {
       this.m_events.cometsAnimDone.Post();
       return;
     }
@@ -487,6 +528,7 @@ export class HoldAndSpinRoundInfoView extends BaseView implements IHoldAndSpinRo
     });
     introAlpha.on_end.connect(() => {
       this.m_isOpaqueFullScreen = true;
+      PlayRgbMovieBody(this.m_elementsList, AnimIntroBackgroundId, AnimIntroBackgroundBodyId);
     });
     this.m_actionIntro = tweeny.together(
       [tweeny.delay(IntroDuration, this.m_sentinel),
@@ -539,10 +581,7 @@ export class HoldAndSpinRoundInfoView extends BaseView implements IHoldAndSpinRo
     this.m_actionIntro.on_begin.connect(() => {
       this.HideMembers();
       this.SetElementsToIntroPosition();
-      const animBackground = this.m_elementsList.Get(AnimIntroBackgroundId, AnimElement);
-      animBackground.Stop();
-      animBackground.Rewind();
-      animBackground.Play();
+      PlayAlphaMoviePart(this.m_elementsList, AnimIntroBackgroundId, AnimIntroBackgroundBodyId);
 
       this.m_elementsList.SetHidden(false, ElementsIntroIds);
       this.m_elementsList.Get(TextCollectedShieldsValueId, TextElement).SetAlpha(AlphaTransparent);

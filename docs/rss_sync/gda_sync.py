@@ -16,7 +16,7 @@ import sys
 from typing import Any, Iterator
 from urllib.parse import quote
 
-from schemas import DOCUMENT_TYPES, parse_dataclass
+from schemas import parse_document
 
 
 RANGE_PATTERN = re.compile(r"\{(\d+)-(\d+)\}")
@@ -164,10 +164,7 @@ def load_documents(game_dir: Path) -> dict[Path, Any]:
             return
         if not path.is_file():
             raise ValueError(f"included descriptor does not exist: {path}")
-        cls = DOCUMENT_TYPES.get(path.name)
-        if cls is None:
-            raise ValueError(f"unsupported resource descriptor: {path}")
-        document = parse_dataclass(cls, json.loads(path.read_text(encoding="utf-8")), str(path))
+        document = parse_document(json.loads(path.read_text(encoding="utf-8")), str(path))
         documents[path] = document
         for included in getattr(document, "include", ()):
             load(path.parent / included)

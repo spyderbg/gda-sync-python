@@ -10,6 +10,7 @@ import type { ReelCombinations } from '@game/alpha_family/libs/AlphaFamily/Math/
 import { ECurrencyPrize, type FigureId, type IInfoView, IInfoView as IInfoViewToken, IInfoViewEvents, type PaytableCoefficients } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.bridge';
 import { EInfoViewPageType } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.data';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
+import { IAudioApi } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import { IResources } from '@game/engine/Game/RuntimeExport/IResources';
 import { ElementsList } from '@game/engine/GameVideoCtrl/ViewElements/ElementsList';
 import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement';
@@ -30,6 +31,7 @@ import type { InfoViewConfig } from './InfoView.data';
 const InfoViewId = 'InfoView';
 
 const RtfInfoId = 'rtf_info';
+const SoundInfoNextPageId = 'SOUND_INFOSCREEN_NEXTPAGE';
 const OverlayPageWintableId = 'InfoView_Page_Wintable';
 const OverlayBackgroundId = 'InfoView_Background';
 
@@ -582,6 +584,7 @@ export class InfoView extends BaseView implements IInfoView {
       : orderedInfoPages[currentPageIndex + 1];
 
     if (!this.m_elementsList.IsLoaded()) return;
+    this.RuntimeGet(IAudioApi).Play(SoundInfoNextPageId);
     const rtf = this.m_elementsList.Get(RtfInfoId, RtfElement);
     rtf.RefreshPage(this.m_config.infoPageToRtfPage[this.m_nextPage]!);
     tweeny.start(this.m_actionNextPage, 'InfoView::ShowNextPage');

@@ -15,7 +15,7 @@ from pathlib import Path
 from egt_gda_sync.assets.views import ELEMENT_KINDS
 from egt_gda_sync.sync.rss_declare import KINDS
 from egt_gda_sync.sync.rss_edit import Node, parse, walk
-from egt_gda_sync.sync.rss_schemas import DOCUMENT_TYPES, parse_dataclass
+from egt_gda_sync.sync.rss_schemas import parse_document
 from egt_gda_sync.sync.rss_sync import COMMON_DIR, RANGE_PATTERN, declared_paths, expand_path, load_documents
 
 
@@ -351,6 +351,6 @@ def apply_edits(text: str, edits: list[dict], descriptor: Path | None = None) ->
         text = text[:start] + json.dumps(edit['new'], ensure_ascii=False) + text[end:]
         previous = start
     result = json.loads(text)
-    if descriptor and descriptor.name in DOCUMENT_TYPES:
-        parse_dataclass(DOCUMENT_TYPES[descriptor.name], result, str(descriptor))
+    if descriptor:
+        parse_document(result, str(descriptor))
     return ('\ufeff' if bom else '') + text

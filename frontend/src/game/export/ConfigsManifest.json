@@ -36,8 +36,8 @@
   "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
  },
  "alpha_family/modules/AlphaInspiredModules.json": {
-  "sha256": "a99ab6a6e458889d437c762f06288302bbb14d603a264559fb6b9b68407d0e76",
-  "commit": "e9e4a2a61e4679e32358a5604fd6dbbd91e6e671"
+  "sha256": "883050355e4b699e12cba8ec178e8d465dd100277eb806f766aff099a3a53d1c",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "alpha_family/modules/AlphaPlaygroundModules_QA.json": {
   "sha256": "19ab04150b1d0b1fa51213f1d49fc10ee0c037c77492b9f80af557ca860374b6",
@@ -208,32 +208,32 @@
   "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
  },
  "nordic_tale/modules/ModuleManager_Ares.json": {
-  "sha256": "6b861363e74c2bdfb3fd595bfe585866a3f188c3216c1d110698820201934872",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "315325fad6ae58e14200aea3773158d9f2962d442182d6d405559b39d629689c",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Astro.json": {
-  "sha256": "f8a58c2217d76e8a9747e86e398be8feb2635e87537b85d3cdf67b438b2feafd",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "53f4cc1f6cd5682245dec13a83db0752bfdaaab2aa4984c8661a672ebc36f34d",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Hat.json": {
-  "sha256": "c021323640e47043d20427adfdc7716c419bead8a03bda48957909df34d071a4",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "057da5798059c0d26d2b180689a4b41a44ef38956d2e01cd984f5fd7e010d837",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Inspired.json": {
-  "sha256": "14c1bf0c17a5c3118d5ba2aff1f0216f1679817b484465825f440b530ad9b1cb",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "4a67306f16f0d0b68b14ba8b26f96fce9f5fffbd1475cf6a6433b54803225f70",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Playground.json": {
-  "sha256": "10c5bb2f68fcc08055a7cc1734d2fdc5a365564cfab2bfc3c963f4c36af41ff0",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "90e3303c915c00662dc96322f4c86d80ef8842ed9424c6b0f46690381b4ddf47",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Truserv_Bot.json": {
   "sha256": "c81941911b495757a60c416a7c4542bfee4e6b67cea889917c6871dabc4d1f49",
   "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
  },
  "nordic_tale/modules/ModuleManager_Truserv_Client.json": {
-  "sha256": "40ef29960cbf421968994345eeb662452b30acaf7f8dd3d2fcf1579381b688ab",
-  "commit": "d65ca5b45be70dbea66aa7a1c037493585f817c1"
+  "sha256": "db415372b31e954828009c5e8d55a2ffc7e828f35e323eb2bd106d969de07188",
+  "commit": "ead868812ded2c0bfedc448c68fb483c09832d5c"
  },
  "nordic_tale/modules/ModuleManager_Truserv_Server.json": {
   "sha256": "35d10c604d99d013781cc6bad949aba3298bcfac65f9a9c09d1a9ae33e4d8faa",

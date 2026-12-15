@@ -58,7 +58,7 @@ This is the engine.
   - `blockers` and `warnings`: each with code, message and files;
   - `revisions`: SHA-256 of every file read;
   - `fingerprint`: a hash of all of the above.
-- **`apply_edits(text, edits)`:** replace the string spans from the end of the text backwards, writing each new value with `json.dumps(..., ensure_ascii=False)`. Then check that the result is still valid JSON, and a valid descriptor (`parse_dataclass` with `DOCUMENT_TYPES`). Indentation, line endings and the byte order mark stay as they are, like the existing editors in `rss_edit`.
+- **`apply_edits(text, edits)`:** replace the string spans from the end of the text backwards, writing each new value with `json.dumps(..., ensure_ascii=False)`. Then check that the result is still valid JSON, and, for a file the game loads as a descriptor, a valid descriptor of the type its lists say (`parse_document`). Indentation, line endings and the byte order mark stay as they are, like the existing editors in `rss_edit`.
 
 ### 3. Library operations
 `egt_gda_sync/workspace/library.py`, following the pattern of `remove_asset` and `declare_asset`:
@@ -147,7 +147,7 @@ Then re-run `scripts/export_openapi.py` (its `SECTIONS` table already covers `/a
 | Need | Function |
 | --- | --- |
 | Parse and edit text with exact spans | `rss_edit.parse`, `walk`, `Node` |
-| Validate descriptors | `rss_schemas.parse_dataclass`, `DOCUMENT_TYPES` |
+| Validate descriptors | `rss_schemas.parse_document` (the type from the content, `document_type`) |
 | Read descriptors | `rss_sync.load_documents`, `declared_entries`, `expand_path`, `COMMON_DIR` |
 | Asset files and paths | `rss_declare.KINDS`, `asset_files`, `entry_paths`; `library._asset_files` |
 | Views | `views.is_view`, `view_root`, `element_keys`, `ELEMENT_KINDS` |

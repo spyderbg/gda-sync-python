@@ -5,6 +5,7 @@ import re
 import shlex
 import shutil
 
+import cv2
 import pytest
 from playwright.sync_api import expect
 
@@ -216,7 +217,7 @@ def test_make_movie_uses_the_entered_frame_rate_and_alpha_layout(new_context, de
     gaps = dialog.locator('.movie-field-note').evaluate_all('''notes => notes.map(note =>
         note.getBoundingClientRect().top - note.previousElementSibling.getBoundingClientRect().bottom
     )''')
-    assert gaps == pytest.approx([4, 4, 4, 4], abs=0.5)
+    assert gaps == pytest.approx([4, 4, 4, 4, 4], abs=0.5)
     path_field = dialog.get_by_label('Path', exact=True)
     expect(path_field).to_have_value(re.compile(r'-rgba\.mov$'))
     expect(live).to_contain_text(f'-s {encoded_size[0]}x{encoded_size[1]}')
@@ -308,6 +309,62 @@ def test_make_movie_uses_the_entered_frame_rate_and_alpha_layout(new_context, de
         preview.press('Space')
         expect(video).to_have_js_property('paused', True)
 
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='making a movie needs FFmpeg')
+def test_make_movie_scales_the_picture_to_the_entered_size(new_context, details_backend):
+    backend, game = details_backend
+    (game / 'RssMoviesData.json').write_text('{"movies": []}')
+    page = new_context().new_page()
+    page.goto(backend.url)
+    page.get_by_role('list', name='Workspaces').get_by_role('button', name='Example', exact=True).click()
+    page.get_by_role('button', name='Asset library', exact=True).click()
+    page.get_by_role('region', name='Workspace summary').get_by_role('button', name='Rescan', exact=True).click()
+    page.locator('.asset-card').filter(has_text='SPIN').locator('.asset-hit-target').click()
+    page.get_by_role('button', name='Make movie', exact=True).click()
+    dialog = page.get_by_role('dialog', name='Make a movie of SPIN')
+    width = dialog.get_by_label('Width in pixels', exact=True)
+    height = dialog.get_by_label('Height in pixels', exact=True)
+    note = dialog.locator('#movie-size-note')
+    restore = dialog.get_by_role('button', name='Use the source size', exact=True)
+    live = dialog.get_by_role('region', name='FFmpeg Command').locator('pre')
+    expect(width).to_have_value('4')
+    expect(height).to_have_value('4')
+    expect(note).to_have_text('The source size')
+    expect(restore).to_be_disabled()
+    dialog.get_by_label('Format', exact=True).select_option('valpha')
+    width.fill('10')
+    expect(height).to_have_value('10')
+    expect(note).to_have_text('Scaled from 4 × 4')
+    expect(live).to_contain_text('-s 10x20')
+    width.fill('5')
+    # The other side is rounded to an even number; the odd one entered is padded.
+    expect(height).to_have_value('6')
+    expect(note).to_contain_text('an odd size gets a transparent column or row')
+    expect(live).to_contain_text('-s 6x12')
+    restore.click()
+    expect(width).to_have_value('4')
+    expect(height).to_have_value('4')
+    expect(live).to_contain_text('-s 4x8')
+    dialog.get_by_label('Keep the aspect ratio', exact=True).uncheck()
+    width.fill('8')
+    expect(height).to_have_value('4')
+    height.fill('6')
+    expect(width).to_have_value('8')
+    expect(live).to_contain_text('-s 8x12')
+    submit = dialog.get_by_role('button', name='Make movie', exact=True)
+    height.fill('0')
+    expect(submit).to_be_disabled()
+    expect(dialog.locator('.movie-problems')).to_contain_text('Enter a whole width and height from 1 to')
+    height.fill('6')
+    with page.expect_request(lambda request: request.method == 'POST' and request.url.endswith('/api/asset-report/movie')) as sent:
+        submit.click()
+    submitted = sent.value.post_data_json
+    assert submitted['width'] == 8 and submitted['height'] == 6
+    expect(dialog).to_have_count(0)
+    capture = cv2.VideoCapture(str(next((game / 'm').rglob('*.mov'))))
+    assert (capture.get(cv2.CAP_PROP_FRAME_WIDTH), capture.get(cv2.CAP_PROP_FRAME_HEIGHT)) == (8, 12)
+    capture.release()
 
 @pytest.mark.skipif(not shutil.which('ffmpeg'), reason='making a movie needs FFmpeg')
 def test_make_movie_declares_a_key_for_each_resolution_and_language_of_its_frames(new_context, details_backend):

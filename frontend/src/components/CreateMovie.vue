@@ -8,6 +8,7 @@ import AppModal from './AppModal.vue';
 // Make an image sequence into a movie, as the games' win animations were made by hand: its frames encoded by FFmpeg as
 // H.264 at the chosen frame rate, in a file of the game folder, declared in RssMoviesData.json under a new RSS key unless that is unticked.
 // Opened for a movie, it recreates the file from an image sequence or the movie's own frames, keeping its path and RSS keys.
+// Either can scale the picture to another width and height.
 const props = defineProps<{ row: ReportAsset }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -47,6 +48,39 @@ const crfQuality = computed(() => {
   return 'Low quality.';
 });
 const gopSize = ref<number | string>('');
+// The picture's size, without a packed alpha mask: the source's unless changed, which scales it.
+const width = ref<number | string>('');
+const height = ref<number | string>('');
+const keepAspect = ref(true);
+const validDimension = (value: number | string) => typeof value === 'number' && Number.isInteger(value) && value >= 1
+  && value <= (options.value?.maxSize ?? 0);
+const validSize = computed(() => validDimension(width.value) && validDimension(height.value));
+const scaling = computed(() => !!options.value && validSize.value
+  && (width.value !== options.value.width || height.value !== options.value.height));
+const sizeNote = computed(() => {
+  const current = options.value;
+  if (!current || !validSize.value) return '';
+  if (!scaling.value) return 'The source size';
+  const odd = Number(width.value) % 2 || Number(height.value) % 2 ? ' · an odd size gets a transparent column or row' : '';
+  return `Scaled from ${current.width} × ${current.height}${odd}`;
+});
+
+// With the aspect ratio kept, the other side follows, rounded to an even number as H.264 needs, or the source's own.
+function resize(side: 'width' | 'height', event: Event) {
+  const text = (event.target as HTMLInputElement).value;
+  const value = text === '' ? '' : Number(text);
+  const current = options.value;
+  (side === 'width' ? width : height).value = value;
+  if (!current || !keepAspect.value || !validDimension(value)) return;
+  const [from, to] = side === 'width' ? [current.width, current.height] : [current.height, current.width];
+  const other = value === from ? to : Math.max(2, Math.round(Number(value) * to / from / 2) * 2);
+  (side === 'width' ? height : width).value = Math.min(other, current.maxSize);
+}
+
+function useSourceSize(result: { width: number; height: number }) {
+  width.value = result.width;
+  height.value = result.height;
+}
 const descriptor = ref('');
 // Replace a file already at the path instead of refusing it; the replaced file is saved in the backups.
 const overwrite = ref(false);
@@ -90,6 +124,8 @@ async function loadRecreation(chosen?: string) {
   try {
     const first = !recreation.value;
     const result = await recreateMovieOptions(props.row.id, chosen);
+    // A size left at the previous source's follows the new source.
+    if (first || !scaling.value) useSourceSize(result);
     recreation.value = result;
     source.value = result.source;
     path.value = result.path;
@@ -117,6 +153,7 @@ onMounted(async () => {
     fps.value = result.fps > 0 ? result.fps : '';
     crf.value = result.crf;
     gopSize.value = result.gopSize;
+    useSourceSize(result);
     descriptor.value = result.descriptors[0] ?? '';
   } catch (e) {
     loadError.value = (e as Error).message;
@@ -154,6 +191,7 @@ const problems = computed(() => {
   }
   if (!container.value) result.push('The path is a .mov or .mp4 file in the game folder.');
   if (!validFps.value) result.push('Enter a frame rate greater than zero.');
+  if (!validSize.value) result.push(`Enter a whole width and height from 1 to ${number(options.value.maxSize)} pixels.`);
   if (gopArgument.value === undefined) result.push(`Enter a whole keyframe interval from 0 to ${number(options.value.maxGopSize)} frames.`);
   if (creation.value && declare.value && !descriptor.value) result.push('The game has no RssMoviesData.json to declare the movie in.');
   return result;
@@ -167,13 +205,25 @@ const variantsLabel = computed(() => (creation.value?.variants.length ?? 0) > 1
   ? `${creation.value!.variants.map(variant => [variant.language, variant.resolution].filter(Boolean).join(' ')).join(', ')}` : '');
 const entry = computed(() => JSON.stringify(entries.value.length > 1 ? entries.value : entries.value[0] ?? {}, null, 4));
 
+// FFmpeg's input size: the scaled picture, padded to even sides, and its packed alpha mask beside it.
+const encodedSize = computed(() => {
+  const current = options.value;
+  if (!current) return '';
+  if (!scaling.value) return current.ffmpeg.sizes[format.value];
+  const [columns, rows] = [Number(width.value), Number(height.value)].map(value => value + value % 2);
+  if (format.value.startsWith('valpha')) return `${columns}x${rows * 2}`;
+  if (format.value.startsWith('halpha')) return `${columns * 2}x${rows}`;
+  return `${columns}x${rows}`;
+});
+const sizeArguments = computed(() => scaling.value ? {width: Number(width.value), height: Number(height.value)} : {});
+
 const ffmpegCommand = computed(() => {
   const current = options.value;
   if (!current) return '';
   const output = outputPath.value;
   const quotedOutput = /^[\w./-]+$/.test(output) ? output : "'" + output.replaceAll("'", "'\\''") + "'";
   const replacements: Record<string, string> = {
-    '{size}': current.ffmpeg.sizes[format.value],
+    '{size}': encodedSize.value,
     '{rate}': validFps.value ? String(fpsOverride.value ?? ('1000/' + current.frameTime)) : '{rate}',
     '{crf}': String(crf.value ?? current.crf),
     '{gopSize}': String(gopArgument.value ?? '{gopSize}'),
@@ -188,7 +238,8 @@ async function create() {
   if (!options.value || crf.value === null || gopArgument.value === undefined || problems.value.length || busy.value || reading.value) return;
   if (recreation.value) {
     const body = {
-      asset: props.row.id, source: recreation.value.source, movieFormat: format.value, fps: Number(fps.value), crf: crf.value, gopSize: gopArgument.value
+      asset: props.row.id, source: recreation.value.source, movieFormat: format.value, fps: Number(fps.value), crf: crf.value, gopSize: gopArgument.value,
+      ...sizeArguments.value
     };
     if (await recreateMovie(body, recreation.value.path)) emit('close');
     return;
@@ -196,7 +247,7 @@ async function create() {
   const body = {
     asset: props.row.id, id: key.value.trim(), path: outputPath.value, descriptor: descriptor.value,
     movieFormat: format.value, fps: fpsOverride.value, crf: crf.value, gopSize: gopArgument.value, overwrite: overwrite.value,
-    declare: declare.value
+    declare: declare.value, ...sizeArguments.value
   };
   if (await createMovie(body, {id: options.value.sequenceId, loopCount: options.value.loopCount})) emit('close');
 }
@@ -284,6 +335,28 @@ async function create() {
             for {{ variantsLabel }}</small>
           <label v-if="!recreating" class="movie-check">
             <input id="movie-overwrite" v-model="overwrite" type="checkbox"> Overwrite the existing file
+          </label>
+        </div>
+        <div class="movie-field">
+          <label class="movie-label" for="movie-width">Size</label>
+          <div class="movie-size">
+            <input id="movie-width" :value="width" type="number" min="1" :max="options.maxSize" step="1"
+                   class="form-control form-control-sm" required aria-label="Width in pixels"
+                   :aria-describedby="sizeNote ? 'movie-size-note' : undefined"
+                   @input="resize('width', $event)">
+            <span aria-hidden="true">×</span>
+            <input id="movie-height" :value="height" type="number" min="1" :max="options.maxSize" step="1"
+                   class="form-control form-control-sm" required aria-label="Height in pixels"
+                   :aria-describedby="sizeNote ? 'movie-size-note' : undefined"
+                   @input="resize('height', $event)">
+            <button type="button" class="details-icon" :disabled="!scaling" aria-label="Use the source size"
+                    title="Use the source size" @click="useSourceSize(options)">
+              <i aria-hidden="true" class="mdi mdi-restore"/>
+            </button>
+          </div>
+          <small v-if="sizeNote" id="movie-size-note" class="movie-field-note text-muted">{{ sizeNote }}</small>
+          <label class="movie-check">
+            <input id="movie-keep-aspect" v-model="keepAspect" type="checkbox"> Keep the aspect ratio
           </label>
         </div>
         <div class="movie-field">
@@ -438,6 +511,16 @@ async function create() {
   margin: 0;
   font-size: 0.8125rem;
   color: #4a4a4a;
+}
+
+.movie-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.movie-size > input {
+  width: 96px;
 }
 
 .movie-code {

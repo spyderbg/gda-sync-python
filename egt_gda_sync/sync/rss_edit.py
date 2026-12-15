@@ -16,7 +16,7 @@ from json.decoder import scanstring
 from pathlib import Path
 from typing import Any
 
-from egt_gda_sync.sync.rss_schemas import DOCUMENT_TYPES, parse_dataclass
+from egt_gda_sync.sync.rss_schemas import document_type, parse_dataclass, parse_document
 from egt_gda_sync.sync.rss_sync import expand_path
 
 WHITESPACE = re.compile(r"[ \t\n\r]*")
@@ -171,7 +171,7 @@ def remove_movie_format(descriptor: Path, text: str, game_dir: Path, movie: Path
     if len(removed) != entries:
         raise ValueError(f"{descriptor.name} changed. Try again.")
     result = without(text, root, removed)
-    parse_dataclass(DOCUMENT_TYPES[descriptor.name], json.loads(result), str(descriptor))
+    parse_document(json.loads(result), str(descriptor))
     return result
 
 
@@ -209,16 +209,14 @@ def set_movie_format(descriptor: Path, text: str, game_dir: Path, movie: Path, m
     for start, end, replacement in sorted(edits, reverse=True):
         text = text[:start] + replacement + text[end:]
     if changed:
-        parse_dataclass(DOCUMENT_TYPES[descriptor.name], json.loads(text), str(descriptor))
+        parse_document(json.loads(text), str(descriptor))
     return text, changed
 
 
 def remove_declarations(descriptor: Path, text: str, rows: list[dict], game_dir: Path) -> tuple[str, dict[str, int]]:
     """A descriptor's text without the declarations of the given rows of the GDA sync report, and how many members
     each row lost. The result must still be a descriptor of its type."""
-    cls = DOCUMENT_TYPES.get(descriptor.name)
-    if cls is None:
-        raise ValueError(f"unsupported resource descriptor: {descriptor.name}")
+    cls = document_type(json.loads(text), str(descriptor))
     root = parse(text)
     keys = {row["id"]: declaration_keys(root, row, game_dir) for row in rows}
     removed = {key for row_keys in keys.values() for key in row_keys}

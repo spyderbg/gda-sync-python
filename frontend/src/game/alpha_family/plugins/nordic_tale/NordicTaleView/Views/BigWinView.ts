@@ -1,7 +1,7 @@
 // Egt::Game::AlphaFamily::BigWinView (NordicTaleView/Views/BigWinView.h/.cpp): the big win's coins eruption
 // animation, with its sound, and the major and grand prizes' animations with the prize (FormatPrize, from the stakes and
-// paytables the view manager sets).
-// Once a prize's animation has faded in, the view covers the screen (IsOpaqueFullScreen) until it ends.
+// paytables the view manager sets). Each prize's animation is a movie in two parts: its alpha part fades in, then its
+// opaque RGB body (…_body) plays, and the view covers the screen (IsOpaqueFullScreen) until it ends.
 
 import { ILocalization } from '@game/engine/Game/RuntimeImport/ILocalization';
 
@@ -12,6 +12,7 @@ import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import { make_sentinel, sentinel } from '@game/hat_libs/egt_hpp/sentinel';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
+import type { ElementsList } from '@game/engine/GameVideoCtrl/ViewElements/ElementsList';
 import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement';
 import { ERoundTags } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
 import { ECurrencyPrize, type FigureId, type PaytableCoefficients } from '@game/alpha_family/libs/AlphaFamily/Views/IInfoView.bridge';
@@ -25,7 +26,32 @@ const SoundCoinsEruptionEndId = 'SOUND_BIG_WIN_COINS_ERUPTION_END';
 const AnimCoinEruptionId = 'anim_coins_eruption';
 
 const AnimWinPrizeMajorId = 'anim_win_prize_major';
+const AnimWinPrizeMajorBodyId = 'anim_win_prize_major_body';
 const AnimWinPrizeGrandId = 'anim_win_prize_grand';
+const AnimWinPrizeGrandBodyId = 'anim_win_prize_grand_body';
+
+function PlayAlphaMoviePart(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  body.SetHidden(true);
+  body.Stop();
+  alpha.SetHidden(false);
+  alpha.Stop();
+  alpha.Rewind();
+  alpha.Play();
+}
+
+function PlayRgbMovieBody(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  alpha.SetHidden(true);
+  alpha.Stop();
+  body.SetHidden(false);
+  body.Stop();
+  body.Rewind();
+  body.Play();
+}
+
 const TextWinPrizeId = 'text_win_prize';
 
 const FrameDuration: tweeny.duration_t = Math.trunc(1000 / 24); // 1frames * 41ms;
@@ -35,7 +61,12 @@ const GrandPrizeAlphaAnimationDuration: tweeny.duration_t = FrameDuration * 21;
 const GrandPrizeFullAnimationDuration: tweeny.duration_t = 5000;
 
 const ElementsAllIds = [
-  AnimCoinEruptionId, AnimWinPrizeMajorId, AnimWinPrizeGrandId, TextWinPrizeId];
+  AnimCoinEruptionId,
+  AnimWinPrizeMajorId,
+  AnimWinPrizeMajorBodyId,
+  AnimWinPrizeGrandId,
+  AnimWinPrizeGrandBodyId,
+  TextWinPrizeId];
 const ElementsMajorPrizeIds = [
   AnimWinPrizeMajorId, TextWinPrizeId];
 const ElementsGrandPrizeIds = [
@@ -154,15 +185,12 @@ export class BigWinView extends BaseView implements IBigWinView {
       });
       alphaMajorPrize.on_end.connect(() => {
         this.m_isOpaqueFullScreen = true;
+        PlayRgbMovieBody(this.m_elementsList, AnimWinPrizeMajorId, AnimWinPrizeMajorBodyId);
       });
       this.m_actionMajorPrize =
         tweeny.together([tweeny.delay(MajorPrizeFullAnimationDuration), alphaMajorPrize], this.m_sentinel);
       this.m_actionMajorPrize.on_begin.connect(() => {
-        const animWinMajor = this.m_elementsList.Get(AnimWinPrizeMajorId, AnimElement);
-        animWinMajor.Stop();
-        animWinMajor.Rewind();
-        animWinMajor.Play();
-
+        PlayAlphaMoviePart(this.m_elementsList, AnimWinPrizeMajorId, AnimWinPrizeMajorBodyId);
         this.UpdatePrizeText();
 
         this.m_elementsList.SetHidden(false, ElementsMajorPrizeIds);
@@ -182,15 +210,12 @@ export class BigWinView extends BaseView implements IBigWinView {
       });
       alphaGrandPrize.on_end.connect(() => {
         this.m_isOpaqueFullScreen = true;
+        PlayRgbMovieBody(this.m_elementsList, AnimWinPrizeGrandId, AnimWinPrizeGrandBodyId);
       });
       this.m_actionGrandPrize =
         tweeny.together([tweeny.delay(GrandPrizeFullAnimationDuration), alphaGrandPrize], this.m_sentinel);
       this.m_actionGrandPrize.on_begin.connect(() => {
-        const animWinGrand = this.m_elementsList.Get(AnimWinPrizeGrandId, AnimElement);
-        animWinGrand.Stop();
-        animWinGrand.Rewind();
-        animWinGrand.Play();
-
+        PlayAlphaMoviePart(this.m_elementsList, AnimWinPrizeGrandId, AnimWinPrizeGrandBodyId);
         this.UpdatePrizeText();
 
         this.m_elementsList.SetHidden(false, ElementsGrandPrizeIds);

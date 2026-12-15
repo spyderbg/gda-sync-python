@@ -1,12 +1,14 @@
 // Egt::Game::AlphaFamily::BigWinInfoView (NordicTaleInfoView/BigWinInfoView.h/.cpp): the major and grand prize
-// animations on the info screen (anim_win_major_winner, anim_win_grand_winner). Once an animation has faded in, the
-// view covers the screen (IsOpaqueFullScreen) until it ends.
+// animations on the info screen. Each is a movie in two parts: its alpha part (anim_win_major_winner,
+// anim_win_grand_winner) fades in, then its opaque RGB body (…_body) plays, and the view covers the screen
+// (IsOpaqueFullScreen) until it ends.
 
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import { AssertUnless, Unless } from '@game/engine/GameCore/Common/Defensive';
 import { make_sentinel, sentinel } from '@game/hat_libs/egt_hpp/sentinel';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
+import type { ElementsList } from '@game/engine/GameVideoCtrl/ViewElements/ElementsList';
 import { ERoundTags } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
 import { IBigWinInfoView, IBigWinInfoViewEvents } from '@game/alpha_family/libs/AlphaFamily/Views/IBigWinInfoView.bridge';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
@@ -14,7 +16,31 @@ import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView'
 const BigWinInfoViewId = 'BigWinInfoView';
 
 const AnimWinMajorWinnerId = 'anim_win_major_winner';
+const AnimWinMajorWinnerBodyId = 'anim_win_major_winner_body';
 const AnimWinGrandWinnerId = 'anim_win_grand_winner';
+const AnimWinGrandWinnerBodyId = 'anim_win_grand_winner_body';
+
+function PlayAlphaMoviePart(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  body.SetHidden(true);
+  body.Stop();
+  alpha.SetHidden(false);
+  alpha.Stop();
+  alpha.Rewind();
+  alpha.Play();
+}
+
+function PlayRgbMovieBody(elements: ElementsList, alphaId: string, bodyId: string) {
+  const alpha = elements.Get(alphaId, AnimElement);
+  const body = elements.Get(bodyId, AnimElement);
+  alpha.SetHidden(true);
+  alpha.Stop();
+  body.SetHidden(false);
+  body.Stop();
+  body.Rewind();
+  body.Play();
+}
 
 const FrameDuration: tweeny.duration_t = Math.trunc(1000 / 24); // 1frames * 41ms;
 const MajorWinnerAlphaAnimationDuration: tweeny.duration_t = FrameDuration * 21;
@@ -22,7 +48,7 @@ const MajorWinnerFullAnimationDuration: tweeny.duration_t = FrameDuration * 109;
 const GrandWinnerAlphaAnimationDuration: tweeny.duration_t = FrameDuration * 21;
 const GrandWinnerFullAnimationDuration: tweeny.duration_t = FrameDuration * 109;
 
-const ElementsAllIds = [AnimWinMajorWinnerId, AnimWinGrandWinnerId];
+const ElementsAllIds = [AnimWinMajorWinnerId, AnimWinMajorWinnerBodyId, AnimWinGrandWinnerId, AnimWinGrandWinnerBodyId];
 const ElementsMajorWinnerIds = [AnimWinMajorWinnerId];
 const ElementsGrandWinnerIds = [AnimWinGrandWinnerId];
 
@@ -96,14 +122,12 @@ export class BigWinInfoView extends BaseView implements IBigWinInfoView {
       });
       alphaMajorWinner.on_end.connect(() => {
         this.m_isOpaqueFullScreen = true;
+        PlayRgbMovieBody(this.m_elementsList, AnimWinMajorWinnerId, AnimWinMajorWinnerBodyId);
       });
       this.m_actionMajorWinner =
         tweeny.together([tweeny.delay(MajorWinnerFullAnimationDuration), alphaMajorWinner], this.m_sentinel);
       this.m_actionMajorWinner.on_begin.connect(() => {
-        const animWinMajor = this.m_elementsList.Get(AnimWinMajorWinnerId, AnimElement);
-        animWinMajor.Stop();
-        animWinMajor.Rewind();
-        animWinMajor.Play();
+        PlayAlphaMoviePart(this.m_elementsList, AnimWinMajorWinnerId, AnimWinMajorWinnerBodyId);
 
         this.m_elementsList.SetHidden(false, ElementsMajorWinnerIds);
       });
@@ -122,14 +146,12 @@ export class BigWinInfoView extends BaseView implements IBigWinInfoView {
       });
       alphaGrandWinner.on_end.connect(() => {
         this.m_isOpaqueFullScreen = true;
+        PlayRgbMovieBody(this.m_elementsList, AnimWinGrandWinnerId, AnimWinGrandWinnerBodyId);
       });
       this.m_actionGrandWinner =
         tweeny.together([tweeny.delay(GrandWinnerFullAnimationDuration), alphaGrandWinner], this.m_sentinel);
       this.m_actionGrandWinner.on_begin.connect(() => {
-        const animWinGrand = this.m_elementsList.Get(AnimWinGrandWinnerId, AnimElement);
-        animWinGrand.Stop();
-        animWinGrand.Rewind();
-        animWinGrand.Play();
+        PlayAlphaMoviePart(this.m_elementsList, AnimWinGrandWinnerId, AnimWinGrandWinnerBodyId);
 
         this.m_elementsList.SetHidden(false, ElementsGrandWinnerIds);
       });

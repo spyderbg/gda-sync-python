@@ -7,12 +7,57 @@
   "modules": [
     {
       "override": true,
+      "name": "InspiredVideo",
+      "config": {
+        "main": {
+          "w": 1920,
+          "h": 1080
+        },
+        "info": {
+          "w": 1920,
+          "h": 1080
+        },
+        "viewports": [
+          {
+            "type": "main",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1200
+          },
+          {
+            "type": "info",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1200
+          },
+          {
+            "type": "main",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1080
+          },
+          {
+            "type": "info",
+            "resolutionWidth": 1920,
+            "resolutionHeight": 1080
+          }
+        ]
+      }
+    },
+    {
+      "override": true,
+      "name": "ResourceManager",
+      "config": {
+        "resolutionWidth": 1920,
+        "resolutionHeight": 1200,
+        "resolutionFromMainViewport": true
+      }
+    },
+    {
+      "override": true,
       "name": "VideoManager",
       "config": {
         "loadingScreensPaths": {
-          "main": "./loading_screen.dds",
-          "info": "./loading_screen.dds",
-          "topper": "./loading_screen.dds"
+          "main": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_0_1920_1080.png",
+          "info": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_1_1920_1080.png",
+          "topper": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_1_1920_1080.png"
         }
       }
     },

@@ -9,6 +9,7 @@ import { IAudioApi } from '@game/engine/Game/RuntimeImport/IAudioApi';
 import { IResources, type Point } from '@game/engine/Game/RuntimeExport/IResources';
 import { AssertIf, AssertUnless, Unless } from '@game/engine/GameCore/Common/Defensive';
 import { IsValidIndex } from '@game/engine/GameCore/Common/ContainerHelpers';
+import type { float } from '@game/engine/GameCore/Common/Types';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
 import { BaseElement } from '@game/engine/GameVideoCtrl/ViewElements/BaseElement';
@@ -317,18 +318,21 @@ export class WinFiguresView extends BaseView implements IWinFiguresView {
       return lhs.symbolId - rhs.symbolId;
     });
 
+    let durationMs: float = 0.0;
     for (const viewInfo of orderedSymbols) {
       const figure =
         new WinFigureVisual(this.m_elementsList, this.m_config.subScreensConfig, this.m_config.winFiguresConfig);
       figure.SetSubScreenIdx(0);
       if (Unless(figure.CreateWinFigure(viewInfo, playFromLoop))) continue;
 
+      durationMs = Math.max(durationMs, figure.GetAnimationDuration());
       this.m_winFigures.push({ visual: figure, cell: viewInfo });
     }
 
     tweeny.stop(this.m_animWait);
     if (signalAnimatingDone) {
-      this.m_animWait = tweeny.delay(1000);
+      const wait: tweeny.duration_t = Math.trunc(durationMs);
+      this.m_animWait = tweeny.delay(wait);
       this.m_animWait.on_end.connect(() => {
         this.m_events.animatingDone.Post();
       });
@@ -430,14 +434,13 @@ export class WinFiguresView extends BaseView implements IWinFiguresView {
 
   private OnCometReachedTarget(updateWinBar: boolean) {
     if (Unless(this.m_elementsList.IsLoaded())) return;
+    if (Unless(updateWinBar)) return;
 
     const endExpl = this.m_elementsList.Get(AnimCometEndExplosionId, AnimElement);
     endExpl.Stop();
     endExpl.Rewind();
     endExpl.Play();
     endExpl.SetHidden(false);
-
-    if (Unless(updateWinBar)) return;
 
     this.m_cometBarDisplayedValue += this.m_cometBarPerStep;
     if (this.m_cometUseCoinBar) {

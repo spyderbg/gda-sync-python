@@ -13,8 +13,10 @@
         "mainHeight": 1080,
         "infoWidth": 1920,
         "infoHeight": 1080,
-        "topperWidth": 1920,
-        "topperHeight": 1080
+        "topperWidth": 2160,
+        "topperHeight": 2625,
+        "portraitInfoOffset": -117,
+        "loadingScreenPortraitPath": "./art/00.Marketing_Materials/Lottomatica/LoadingScreen/LoadingScreen.png"
       }
     },
     {
@@ -22,9 +24,9 @@
       "name": "VideoManager",
       "config": {
         "loadingScreensPaths": {
-          "main": "./loading_screen.dds",
-          "info": "./loading_screen.dds",
-          "topper": "./loading_screen.dds"
+          "main": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_1_1920_1080.png",
+          "info": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_1_1920_1080.png",
+          "topper": "./art/00.Marketing_Materials/Playtech/LoadingScreens/LoadingScreen_1_1920_1080.png"
         }
       }
     },

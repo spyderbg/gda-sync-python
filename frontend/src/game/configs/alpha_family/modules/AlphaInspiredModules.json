@@ -21,7 +21,7 @@
           "h": 1050,
           "resizable": false,
           "fullscreen": true,
-          "vsync": false
+          "vsync": true
         },
         "info": {
           "windowId": 1,
@@ -32,7 +32,7 @@
           "h": 1050,
           "resizable": false,
           "fullscreen": true,
-          "vsync": true
+          "vsync": false
         },
         "viewports": [
           {

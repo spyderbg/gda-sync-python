@@ -16,7 +16,7 @@ import anyio.to_thread
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -25,7 +25,7 @@ from egt_gda_sync import APP_ID, __version__
 from egt_gda_sync.app.desktop import choose_folder, open_in_code, open_on_desktop, platform_label
 from egt_gda_sync.app.errors import AppError
 from egt_gda_sync.assets.fonts import FONT_EXTENSIONS, facts_header
-from egt_gda_sync.assets.movie_maker import DEFAULT_CRF, DEFAULT_GOP_SIZE, MAX_CRF, MAX_GOP_SIZE, MIN_CRF, MovieFormat
+from egt_gda_sync.assets.movie_maker import DEFAULT_CRF, DEFAULT_GOP_SIZE, MAX_CRF, MAX_GOP_SIZE, MAX_SIZE as MAX_MOVIE_SIZE, MIN_CRF, MovieFormat
 from egt_gda_sync.assets.movies import PackedAlphaFormat, is_movie
 from egt_gda_sync.game.project import (MAX_EXPORT_BYTES, MAX_LAYOUT_IMAGE_BYTES, MAX_SCREENSHOT_BYTES, GameProject,
                                        agent_status, game_source_path)
@@ -328,10 +328,20 @@ class RemoveAssetBody(_Body):
     confirmUsed: bool = False
 
 
+MovieDimension = Annotated[int, Field(strict=True, ge=1, le=MAX_MOVIE_SIZE)]
+
+
+def _movie_size(body):
+    if (body.width is None) != (body.height is None):
+        raise ValueError("A movie's width and height are given together")
+    return body
+
+
 class MovieBody(_Body):
     """A movie made from an image sequence of the asset report: its new id, its path relative to the game folder, the
     descriptor that declares it, relative to the game folder, its format, optional FPS, CRF, and GOP size overrides,
-    whether it replaces a file already at its path, and whether it is declared under the id (else only the file is made)."""
+    whether it replaces a file already at its path, whether it is declared under the id (else only the file is made),
+    and an optional width and height that its picture is scaled to, given together."""
     asset: Text4K
     id: Text4K
     path: Text4K
@@ -342,17 +352,30 @@ class MovieBody(_Body):
     gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] = DEFAULT_GOP_SIZE
     overwrite: bool = False
     declare: bool = True
+    width: MovieDimension | None = None
+    height: MovieDimension | None = None
+
+    @model_validator(mode="after")
+    def _size(self):
+        return _movie_size(self)
 
 
 class RecreateMovieBody(_Body):
     """A movie of the asset report whose file is encoded again, keeping its path and RSS keys: the source, an image
-    sequence's asset id or the movie's own for its own frames, its format, and the frame rate, CRF, and GOP size."""
+    sequence's asset id or the movie's own for its own frames, its format, the frame rate, CRF, and GOP size, and an
+    optional width and height that its picture, without a packed alpha mask, is scaled to, given together."""
     asset: Text4K
     source: Text4K
     movieFormat: MovieFormat
     fps: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
     crf: Annotated[int, Field(strict=True, ge=MIN_CRF, le=MAX_CRF)] = DEFAULT_CRF
     gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] = DEFAULT_GOP_SIZE
+    width: MovieDimension | None = None
+    height: MovieDimension | None = None
+
+    @model_validator(mode="after")
+    def _size(self):
+        return _movie_size(self)
 
 
 class DeclarationBody(_Body):
@@ -823,6 +846,7 @@ def create_app(
     def create_movie(body: MovieBody) -> dict:
         return library.create_movie(body.asset, body.id, body.path, body.descriptor, body.movieFormat,
                                     fps=body.fps, crf=body.crf, gop_size=body.gopSize, overwrite=body.overwrite,
+                                    size=None if body.width is None else (body.width, body.height),
                                     declare=body.declare)
 
     @app.get("/api/asset-report/movie-file")
@@ -832,7 +856,8 @@ def create_app(
 
     @app.post("/api/asset-report/movie-file")
     def recreate_movie(body: RecreateMovieBody) -> dict:
-        return library.recreate_movie(body.asset, body.source, body.movieFormat, body.fps, body.crf, body.gopSize)
+        return library.recreate_movie(body.asset, body.source, body.movieFormat, body.fps, body.crf, body.gopSize,
+                                      None if body.width is None else (body.width, body.height))
 
     @app.get("/api/asset-report/uses")
     def asset_uses(asset: Annotated[str, Query(max_length=4096)]) -> dict:

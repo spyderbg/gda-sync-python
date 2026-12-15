@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import MISSING, dataclass, field, fields, is_dataclass
 from types import UnionType
 from typing import Any, TypeVar, Union, get_args, get_origin, get_type_hints
 
@@ -200,23 +200,46 @@ class RssData:
     rawFiles: list[RawFile] = field(default_factory=list)
 
 
-DOCUMENT_TYPES: dict[str, type] = {
-    "AllRssData.json": AllRssData,
-    "RssAudioData.json": RssAudioData,
-    "RssElementsListData.json": RssElementsListData,
-    "RssFontsData.json": RssFontsData,
-    "RssIData.json": RssIData,
-    "RssImagesData.json": RssImagesData,
-    "RssImagesSeqData.json": RssImagesSeqData,
-    "RssLocalizationData.json": RssLocalizationData,
-    "RssMoviesData.json": RssMoviesData,
-    "RssRawData.json": RssRawData,
-    "RssRtfsData.json": RssRtfsData,
-    "RssTextStylesData.json": RssTextStylesData,
-    "RssData.json": RssData,
-}
+# A descriptor's type is not in its file's name (RssImagesSeqDataToMovies.json holds image sequences): it is the first of
+# these whose fields hold every key of the document and that the document gives every required field of, the narrowest
+# first. An empty document is an RssData.
+DESCRIPTOR_TYPES: tuple[type, ...] = (
+    RssElementsListData,
+    RssFontsData,
+    RssIData,
+    RssImagesData,
+    RssImagesSeqData,
+    RssLocalizationData,
+    RssMoviesData,
+    RssRawData,
+    RssRtfsData,
+    RssTextStylesData,
+    RssAudioData,
+    AllRssData,
+    RssData,
+)
 
 T = TypeVar("T")
+
+
+def document_type(value: Any, location: str) -> type:
+    """The descriptor type of a resource descriptor's JSON value, by the lists it holds (DESCRIPTOR_TYPES)."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{location}: expected an object")
+    if not value:
+        return RssData
+    for cls in DESCRIPTOR_TYPES:
+        names = {item.name for item in fields(cls)}
+        required = {item.name for item in fields(cls) if item.default is MISSING and item.default_factory is MISSING}
+        if value.keys() <= names and required <= value.keys():
+            return cls
+    known = set().union(*({item.name for item in fields(cls)} for cls in DESCRIPTOR_TYPES))
+    raise ValueError(f"{location}: not a resource descriptor: unknown fields: {', '.join(sorted(value.keys() - known))}")
+
+
+def parse_document(value: Any, location: str) -> Any:
+    """A resource descriptor's JSON value parsed strictly as its type (document_type)."""
+    return parse_dataclass(document_type(value, location), value, location)
 
 
 def parse_dataclass(cls: type[T], value: Any, location: str) -> T:

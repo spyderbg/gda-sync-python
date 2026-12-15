@@ -347,7 +347,7 @@ export function recreateMovieOptions(asset: string, source?: string) {
 
 /** Encode a movie's file again, keeping its path and RSS keys. */
 export async function recreateMovie(body: {
-  asset: string; source: string; movieFormat: MovieFormat; fps: number; crf: number; gopSize: number;
+  asset: string; source: string; movieFormat: MovieFormat; fps: number; crf: number; gopSize: number; width?: number; height?: number;
 }, path: string) {
   busy.value = 'movie';
   try {
@@ -365,6 +365,7 @@ export async function recreateMovie(body: {
  * plays once unless its Anim element sets loopCount, so the message says when the sequence loops otherwise. */
 export async function createMovie(body: {
   asset: string; id: string; path: string; descriptor: string; movieFormat: MovieFormat; fps?: number; crf: number; gopSize: number;
+  width?: number; height?: number;
   overwrite?: boolean; declare?: boolean;
 }, sequence: { id: string | null; loopCount: number }) {
   busy.value = 'movie';

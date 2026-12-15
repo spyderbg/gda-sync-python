@@ -1,6 +1,7 @@
 // Egt::Game::AlphaFamily::FreeRoundOverlayView (NordicTaleView/Views/FreeRoundOverlayView.h/.cpp): the free round's
 // outro (a comet flies across, then the total win zooms in around dummy_pivot, in credits, coins or a number), over its
-// background, held three seconds and faded out. Its intro has no animation.
+// background (FreespinsSplashBackground: its intro, then its loop), held three seconds and faded out. Its intro has no
+// animation.
 
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import { AssertUnless, Unless } from '@game/engine/GameCore/Common/Defensive';
@@ -19,6 +20,7 @@ import { ColorTo, PlaceholderFromTo, ZoomIn } from '@game/engine/GameVideoCtrl/V
 import { Currency } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
 import { IFreeRoundOverlayView, IFreeRoundOverlayViewEvents } from '@game/alpha_family/libs/AlphaFamily/Views/IFreeRoundOverlayView.bridge';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
+import * as FreespinsSplashBackground from './FreespinsSplashBackground';
 
 const FreeRoundOverlayViewId = 'FreeRoundOverlayView';
 
@@ -38,7 +40,15 @@ const TextOutroTotalWinId = 'text_outro_total_win';
 const ElementsOutroTextIds = [
   ImageOutroTotalWinId, TextOutroTotalWinId];
 const ElementsOutroAllIds = [
-  AnimBackgroundId, ImageOutroTotalWinId, TextOutroTotalWinId, AnimIntroCometFlightId];
+  AnimBackgroundId,
+  FreespinsSplashBackground.ImageLoopMidId,
+  FreespinsSplashBackground.AnimLoopTopperId,
+  FreespinsSplashBackground.AnimLoopLeftId,
+  FreespinsSplashBackground.AnimLoopRightId,
+  FreespinsSplashBackground.AnimLoopFooterId,
+  ImageOutroTotalWinId,
+  TextOutroTotalWinId,
+  AnimIntroCometFlightId];
 
 const SoundCometExplodeId = 'COMMET_EXPLODE_SOUND';
 
@@ -191,19 +201,17 @@ export class FreeRoundOverlayView extends BaseView implements IFreeRoundOverlayV
       }
       const actionFadeOut = tweeny.together(actionsFadeOut, this.m_sentinel);
 
+      const actionSplashLoop = FreespinsSplashBackground.MakeSwitchToLoopAction(this.m_elementsList, this.m_sentinel);
       this.m_actionOutro = tweeny.together(
         [actionCometFlight,
-          tweeny.sequence([actionDelayText, actionElementsZoomIn, actionFinishedDelay, actionFadeOut], this.m_sentinel)],
+          tweeny.sequence([actionDelayText, actionElementsZoomIn, actionFinishedDelay, actionFadeOut], this.m_sentinel),
+          actionSplashLoop],
         this.m_sentinel);
       this.m_actionOutro.on_begin.connect(() => {
         this.HideMembers();
         this.m_elementsList.SetColor(ColorSolid, ElementsOutroAllIds);
 
-        const animBackground = this.m_elementsList.Get(AnimBackgroundId, AnimElement);
-        animBackground.Stop();
-        animBackground.Rewind();
-        animBackground.Play();
-        animBackground.SetHidden(false);
+        FreespinsSplashBackground.PlayIntroThenLoop(this.m_elementsList);
       });
       this.m_actionOutro.on_end.connect(() => {
         this.HideMembers();
@@ -217,13 +225,10 @@ export class FreeRoundOverlayView extends BaseView implements IFreeRoundOverlayV
     if (!this.m_elementsList.IsLoaded()) return;
 
     this.m_elementsList.SetHidden(
+      true, FreespinsSplashBackground.AllLayerIds);
+    this.m_elementsList.SetHidden(
       true,
-      [AnimBackgroundId,
-        ImageIntroFsWonId,
-        TextIntroFsWonId,
-        ImageOutroTotalWinId,
-        TextOutroTotalWinId,
-        AnimIntroCometFlightId]);
+      [ImageIntroFsWonId, TextIntroFsWonId, ImageOutroTotalWinId, TextOutroTotalWinId, AnimIntroCometFlightId]);
   }
 
   private AdjustOutroText() {

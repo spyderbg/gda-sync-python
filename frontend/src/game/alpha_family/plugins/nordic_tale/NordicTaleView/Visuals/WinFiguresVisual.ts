@@ -11,6 +11,7 @@ import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement
 import type { ElementsList } from '@game/engine/GameVideoCtrl/ViewElements/ElementsList';
 import type { SymbolGridCoordinates, SymbolViewInfo } from '@game/alpha_family/libs/AlphaFamily/Math/Common/Common.data';
 import { IsValidIndex } from '@game/engine/GameCore/Common/ContainerHelpers';
+import type { float } from '@game/engine/GameCore/Common/Types';
 import type { ReelSubScreensConfig } from '../Views/ReelSubScreen.data';
 import { BaseVisual } from './BaseVisual';
 import type { WinFiguresVisualConfig } from './WinFiguresVisual.data';
@@ -101,6 +102,16 @@ export class WinFigureVisual extends BaseVisual {
     if (Unless(anim)) return;
 
     anim!.Play();
+  }
+
+  // Length of one play of the figure animation, in milliseconds. 0 when the figure has no clip.
+  GetAnimationDuration(): float {
+    if (this.m_animId === '') return 0.0;
+
+    const anim = this.m_elementsList.TryGet(this.m_animId, AnimElement);
+    if (Unless(anim)) return 0.0;
+
+    return anim!.GetDuration();
   }
 
   SetDimmed(dimmed: boolean) {

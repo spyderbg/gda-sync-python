@@ -1,6 +1,6 @@
 // Egt::Game::AlphaFamily::HoldAndSpinRoundOverlayView (NordicTaleView/Views/HoldAndSpinRoundOverlayView.h/.cpp): the hold
 // and spin round's intro (its background, then the bonus banner zooming in around dummy_pivot while 'press start'
-// pulses, until START hides it), the free spins it won (a comet, then "N" or "+N" zooming in, faded out), its outro (the
+// pulses, until START or its invisible button_start hides it), the free spins it won (a comet, then "N" or "+N" zooming in, faded out), its outro (the
 // screen fades to black and back), and the flash spin banner.
 
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
@@ -13,6 +13,7 @@ import type { float } from '@game/engine/GameCore/Common/Types';
 import { make_sentinel, sentinel } from '@game/hat_libs/egt_hpp/sentinel';
 import * as tweeny from '@game/hat_libs/tweeny/tweeny';
 import { AnimElement } from '@game/engine/GameVideoCtrl/ViewElements/AnimElement';
+import { ButtonElement } from '@game/engine/GameVideoCtrl/ViewElements/ButtonElement';
 import { BaseElement } from '@game/engine/GameVideoCtrl/ViewElements/BaseElement';
 import { ImageElement } from '@game/engine/GameVideoCtrl/ViewElements/ImageElement';
 import { TextElement } from '@game/engine/GameVideoCtrl/ViewElements/TextElement';
@@ -23,6 +24,7 @@ import {
   HoldAndSpinRoundOverlayTheme, IHoldAndSpinRoundOverlayView, IHoldAndSpinRoundOverlayViewEvents,
 } from '@game/alpha_family/libs/AlphaFamily/Views/IHoldAndSpinRoundOverlayView.bridge';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
+import * as FreespinsSplashBackground from './FreespinsSplashBackground';
 
 const HoldAndSpinRoundOverlayViewId = 'HoldAndSpinRoundOverlayView';
 
@@ -34,11 +36,20 @@ const ImageBonusPrizeFeatureId = 'image_bonus_prize_feature';
 const ImagePressStartId = 'image_press_start';
 const ImageFlashSpinId = 'image_flash_spin';
 const ImageOutroOverlayId = 'image_outro_overlay';
+const StartButtonId = 'button_start';
 const ElementsBonusIds = [
   AnimBonusId, ImageBonusPrizeFeatureId, ImagePressStartId];
 // the banner is left out: only SetHoldAndSpinBannerVisible controls it
 const ElementsSplashIds = [
-  AnimBackgroundId, AnimBonusId, ImageBonusPrizeFeatureId, ImagePressStartId];
+  AnimBackgroundId,
+  FreespinsSplashBackground.ImageLoopMidId,
+  FreespinsSplashBackground.AnimLoopTopperId,
+  FreespinsSplashBackground.AnimLoopLeftId,
+  FreespinsSplashBackground.AnimLoopRightId,
+  FreespinsSplashBackground.AnimLoopFooterId,
+  AnimBonusId,
+  ImageBonusPrizeFeatureId,
+  ImagePressStartId];
 
 const DummyPivotFsRewardId = 'dummy_pivot_fs_reward';
 const DummyPivotFsRewardWonId = 'dummy_pivot_fs_reward_won';
@@ -57,6 +68,11 @@ const ElementsFsRewardWonTextIds = [
   ImageFsRewardWonBannerId, TextFsRewardWonCountId];
 const ElementsFsRewardFadeIds = [
   AnimBackgroundId,
+  FreespinsSplashBackground.ImageLoopMidId,
+  FreespinsSplashBackground.AnimLoopTopperId,
+  FreespinsSplashBackground.AnimLoopLeftId,
+  FreespinsSplashBackground.AnimLoopRightId,
+  FreespinsSplashBackground.AnimLoopFooterId,
   ImageFsRewardAdditionalBannerId,
   TextFsRewardAdditionalCountId,
   ImageFsRewardWonBannerId,
@@ -209,6 +225,12 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
         const flashSpins = this.m_elementsList.Get(AnimBonusId, AnimElement);
         flashSpins.Stop();
         flashSpins.Rewind();
+        const startButton = this.m_elementsList.TryGet(StartButtonId, ButtonElement);
+        if (startButton) {
+          startButton.SetEnabled(true);
+          startButton.SetHidden(false);
+        }
+
         this.m_elementsList.SetHidden(false, ElementsBonusIds);
       });
       actionZoomIn.on_end.connect(() => {
@@ -227,16 +249,12 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
       }
 
       const loopUntilStartIsPressed = tweeny.repeat(this.m_actionDummy, this.m_sentinel, 0);
-      this.m_actionIntroShow =
-        tweeny.together([tweeny.sequence(introSteps, this.m_sentinel), loopUntilStartIsPressed], this.m_sentinel);
+      const actionSplashLoop = FreespinsSplashBackground.MakeSwitchToLoopAction(this.m_elementsList, this.m_sentinel);
+      this.m_actionIntroShow = tweeny.together(
+        [tweeny.sequence(introSteps, this.m_sentinel), loopUntilStartIsPressed, actionSplashLoop], this.m_sentinel);
       this.m_actionIntroShow.on_begin.connect(() => {
         this.HideMembers();
-
-        const animBackground = this.m_elementsList.Get(AnimBackgroundId, AnimElement);
-        animBackground.Stop();
-        animBackground.Rewind();
-        animBackground.Play();
-        animBackground.SetHidden(false);
+        FreespinsSplashBackground.PlayIntroThenLoop(this.m_elementsList);
       });
     }
 
@@ -328,7 +346,7 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
 
       const actionDelayText = tweeny.delay(FsRewardCometFlightDuration, this.m_sentinel);
 
-      const action = tweeny.together(
+      let action = tweeny.together(
         [actionCometFlight,
           tweeny.sequence(
             [actionDelayText,
@@ -337,6 +355,8 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
               tweeny.together([actionFadeMidway, actionFadeOut], this.m_sentinel)],
             this.m_sentinel)],
         this.m_sentinel);
+      const actionSplashLoop = FreespinsSplashBackground.MakeSwitchToLoopAction(this.m_elementsList, this.m_sentinel);
+      action = tweeny.together([action, actionSplashLoop], this.m_sentinel);
       action.on_begin.connect(() => {
         this.m_elementsList.SetHidden(
           true, ElementsFsRewardAdditionalTextIds);
@@ -344,18 +364,15 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
         this.m_elementsList.SetHidden(true, [AnimFsRewardCometFlightId]);
         this.m_elementsList.SetColor(ColorSolid, ElementsFsRewardFadeIds);
 
-        const animBackground = this.m_elementsList.Get(AnimBackgroundId, AnimElement);
-        animBackground.Stop();
-        animBackground.Rewind();
-        animBackground.Play();
-        animBackground.SetHidden(false);
+        FreespinsSplashBackground.PlayIntroThenLoop(this.m_elementsList);
       });
       action.on_end.connect(() => {
         this.m_elementsList.SetHidden(
           true, ElementsFsRewardAdditionalTextIds);
         this.m_elementsList.SetHidden(true, ElementsFsRewardWonTextIds);
         this.m_elementsList.SetHidden(true, [AnimFsRewardCometFlightId]);
-        this.m_elementsList.Get(AnimBackgroundId, AnimElement).SetHidden(true);
+        this.m_elementsList.SetHidden(
+          true, FreespinsSplashBackground.AllLayerIds);
         this.m_mode = EMode.None;
         this.m_events.outroFinished.Post();
       });
@@ -370,6 +387,12 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
 
   private HideMembers() {
     if (!this.m_elementsList.IsLoaded()) return;
+
+    const startButton = this.m_elementsList.TryGet(StartButtonId, ButtonElement);
+    if (startButton) {
+      startButton.SetEnabled(false);
+      startButton.SetHidden(true);
+    }
 
     this.m_elementsList.SetHidden(true, ElementsSplashIds);
     this.m_elementsList.SetColor(ColorSolid, ElementsSplashIds);
@@ -473,6 +496,20 @@ export class HoldAndSpinRoundOverlayView extends BaseView implements IHoldAndSpi
 
     this.m_isBannerVisible = isVisible;
     this.m_isDirty = true;
+  }
+
+  HandleTouchDown(x: number, y: number) {
+    const startButtonElement = this.m_elementsList.TryGet(StartButtonId, ButtonElement);
+    if (startButtonElement && startButtonElement.HandleTouchDown({ x, y })) {
+      this.m_events.startSWButtonPressed.Post();
+      return true;
+    }
+
+    return false;
+  }
+
+  HandleTouchUp(x: number, y: number) {
+    return this.m_elementsList.HandleTouchUp({ x, y });
   }
 
   Process() {

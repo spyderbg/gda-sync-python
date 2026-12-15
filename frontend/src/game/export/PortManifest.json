@@ -5056,11 +5056,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/BigWinInfoView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/BigWinInfoView.cpp"
   ],
-  "sha256": "7d69321a4b0019ce74f18a45c582663082370efa3014ebc01f96981ef8f16a9b",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "68997930e3fef91f0b8dd8ffb468796200f604ac161f13e39148bf8ce29f7e30",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/BigWinInfoView.h": "33e4584b7c56a4fcc666da1bd02a5bcf6b93f8bc219f651403a1f35c44e8ca77",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/BigWinInfoView.cpp": "5594a7a943f1ab0d9d1701a2a87572d365823c5db4d6d5a9300f2e56092d0570"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/BigWinInfoView.cpp": "893bbf6411c646a50fcc39a4597a1d90bab115c4d86eef2feb6535ded9506523"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleInfoView/HoldAndSpinRoundInfoView.ts": {
@@ -5068,11 +5068,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/HoldAndSpinRoundInfoView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/HoldAndSpinRoundInfoView.cpp"
   ],
-  "sha256": "159d56c94a9429a629170b9b277491dc7d62d6c0dda2d311b95a4d05cbee8569",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "4243f0292afa155d4418920a8398c7fd011d14145d8a508cba01de05aa7784d7",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/HoldAndSpinRoundInfoView.h": "ca5cd894239e2a42bb1002f71c2552878d57d6f87fa91d47f6f08923aad33146",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/HoldAndSpinRoundInfoView.cpp": "450db48cbebe95f315215f86d891b1feb17f2371e8fffb25232e213cf7f39c0e"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/HoldAndSpinRoundInfoView.cpp": "1cbc54898c1c4951fff741b79b417df85b15d17e55d8485af0eaefb6de80d150"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleInfoView/InfoView.data.ts": {
@@ -5090,11 +5090,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.cpp"
   ],
-  "sha256": "eed11a60e70b73de67148ac631bad4d54a4d5ba7dca1033465c2e5fd4b5db233",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "0e403b60dc1b5766350395947ecc3998beb6163f4eaefd38b37f5c49d0058469",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.h": "b71bb380eeea184b1d70df01365e3e931059ab102879f62368668998704351cf",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.cpp": "443b8f5fd609f1f7518af3f2eec172e3acef9e5d5e5e042bc836eff598681258"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.h": "3568eb2b85b0630d0282b7029106bbf7599873d0763c61c78020a2d13dc32ffe",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleInfoView/InfoView.cpp": "3ae9c6eba5db1b7df4558f4bf5ad020c8717a9d748f5aac450cc144f98af5235"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleInfoView/NordicTaleInfoView.ts": {
@@ -5182,11 +5182,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.cpp"
   ],
-  "sha256": "b1355211d53504206607d689beb546412b1b372216cac4a1c28b6d2f789a22c9",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "9b18100bb82605a2449eab02641d13b6133028bef026d5472e27ff635b79527f",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.h": "1a48ef32b2f6ec399170e4f345bfe13c36fa77cde5c80ef03b361356f9e6d029",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.cpp": "43c08d0a4b78f1865a1a4b59c5c241862cc9fbb2ed8b9e24956c48f247f106d2"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.h": "c00bcfa86bcd1fdf340fe3017b29518f398c65dfa66e5bfc7d739d8e62b789e2",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleTopperView/TopperView.cpp": "ed3d2a4f5771cd56ddd9b2b1b9759cf59bef0dd9738ae642875d6a1567f048ec"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/NordicTaleView.ts": {
@@ -5410,11 +5410,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.cpp"
   ],
-  "sha256": "b7ee0c9967fc3ab179674193e6162928db8c33b1d930588edff3b55673caeec4",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "e79dfab7fefeb5f2119633b501139c60d0889fd495f032869bff6399173df5cc",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.h": "909c3bb72ed23ea5af2ff373ceb660e6f0dd68781d9d8fff819567762b90144f",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.cpp": "a75e1cda0524527f0bc340b568c26bbe35cff21ed4568be59a872c0a0620c2e6"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.h": "69a3c8d0cfdf84310bf4656e993ec3834a749e724750c2baa0a2288a36ef5cd7",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/BigWinView.cpp": "25836e4785755d803ad6cb1dbd996ad9b378dd17b5293f55af91cba61ce7122e"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/CoinsBarView.ts": {
@@ -5482,11 +5482,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeRoundOverlayView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeRoundOverlayView.cpp"
   ],
-  "sha256": "0a7df111a1aca6780c1587f15a9281654bc732e55613084544c5ef99ef5afe80",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "ea8d425171496c789747538100befb7d26692b2ba85141d4b8dcf61e85f63e93",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeRoundOverlayView.h": "cf697fe16d03de5785b76b1056b58bc42b20d7665499e04491b74c6d1b0ccec7",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeRoundOverlayView.cpp": "bca5d49864200772dc911a5d325ae503b89732986a242a4beaaf68b470e4c58d"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeRoundOverlayView.cpp": "b28a1f5b026f8254e44e5ccb6918fbf68cc001d17332175dd1b3e323d2bf6085"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/FreeRoundRetriggerView.ts": {
@@ -5511,6 +5511,16 @@
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeSpinBarView.h": "7c2333a2de18f435b709b24d5f5e1650d6ef0f8340de7bc7b16b7080f4fd8d28",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreeSpinBarView.cpp": "afbcca726dea4a4a504095d2f8f2a471992cabb7e0eb561d139f5c7d4a66f030"
+  }
+ },
+ "alpha_family/plugins/nordic_tale/NordicTaleView/Views/FreespinsSplashBackground.ts": {
+  "cpp": [
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreespinsSplashBackground.h"
+  ],
+  "sha256": "79322d9812e4418b9487d6723c8d7dd905036bd1cbfd9d377c1b5101259a64ab",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
+  "cppSha256": {
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/FreespinsSplashBackground.h": "1a2a8040215c3e7f9872ed346e51c95332b1dcfa84b3b8560df21aacf957482e"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/GameBackgroundView.ts": {
@@ -5542,11 +5552,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.cpp"
   ],
-  "sha256": "0c7b1358f0dff0543cdfaa81cd97cd39f3654c4eedd7cbd5f4e9a9df0f0171a8",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "751048a6b27f2daad2bbcece9622509795c83555be0bb3d59ceef7db2b90e8eb",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.h": "4aae2a4c8e75e64c397265fe415c25847b5ebeaa52846ad1a13b774a4cc0b804",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.cpp": "bae43dfdd5013a0ab1c28f269f7f5697dc913c26e7dfef2417616471603c0122"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.h": "24bce15d4e3089cf0081739972f46b5158e98529633ddec03bab55c81180c657",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/HoldAndSpinRoundOverlayView.cpp": "fc3dfbffdd60a4161b823e3cb6c1230b2b5a933af87f2f0d06ba2edf31a96ef2"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/KnobsView.ts": {
@@ -5600,11 +5610,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ReelsOverlayView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ReelsOverlayView.cpp"
   ],
-  "sha256": "8fb6ad8860ecf59eb07995ad4c13debc6effa37ac4b52f465a7473a09f4c19ee",
-  "cppCommit": "d65ca5b45be70dbea66aa7a1c037493585f817c1",
+  "sha256": "e0a449edc066b1d65c203701cfbca4ed512e1a3629c247122c8466dea0b8212a",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ReelsOverlayView.h": "260d0a6ec26b6046e2f6147f2008e945dd35832d006b6b538ad512d3cefbb37e",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ReelsOverlayView.cpp": "0b835cd11dff5140d75becc2117355acbabbfcd1f484f491d7f6ffd3cc682be6"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/ReelsOverlayView.cpp": "f4facbd7c258cb5372a83c1672998ef65145d888868f42fe3858ee23370809bc"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Views/ReelSubScreen.data.ts": {
@@ -5722,11 +5732,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/WinFiguresView.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/WinFiguresView.cpp"
   ],
-  "sha256": "bb7ed1127c2dbff34bf73f996af2ec25d57026921b1898c0098c78711656991b",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "1712594538a933eba24863664cd98766a097bb14e50a7cb694b6d862c8d5f318",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/WinFiguresView.h": "be30c4a61b0a5cffce3e8b0db36de0f98796ab0b57b23a90053239c2918b490c",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/WinFiguresView.cpp": "97b8de04d6d601166da3627d5f6530c5dac05d5ac6afa28e1f89e253ece53709"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Views/WinFiguresView.cpp": "5acc964b56b10e07e8c3613e4e9e96c39e669627378bccccf1f924848b40d2bf"
   }
  },
  "alpha_family/plugins/nordic_tale/NordicTaleView/Visuals/BaseVisual.ts": {
@@ -5812,11 +5822,11 @@
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.h",
    "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.cpp"
   ],
-  "sha256": "7b934e63ca52da9e9e2011b4e5281564f14cd5b7c605add21186fe8e926dc441",
-  "cppCommit": "2d0d392d83987b4ce92b1625b8dbb41035af769a",
+  "sha256": "017410b539dd7e0774bf9e5e73eafba5ae74069caaf36619bd438ef1f08a5621",
+  "cppCommit": "ead868812ded2c0bfedc448c68fb483c09832d5c",
   "cppSha256": {
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.h": "a09fb0bacf530cc3461d429f7f3795b520ca352be6b332349ec2b5418ca6318f",
-   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.cpp": "25ae0fafc4f60190c07ab455662adadd5f5f3ec72b9614e0a7131c46f0dc9211"
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.h": "512c0e1105f3d06a49eaab351bb18ce808aea86d31557365bbbc9624c3173b64",
+   "alpha_family/plugins/nordic_tale/src/Egt/NordicTaleView/Visuals/WinFiguresVisual.cpp": "dc04afb9cb3e584cc4498ee6a06f37718584db083ba85c64915ffec7da58a753"
   }
  },
  "alpha_family/plugins/zodiac_wheel_coins/ZodiacWheelCoinsFsm/ZodiacWheelCoinsFsm.ts": {

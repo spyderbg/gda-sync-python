@@ -4,7 +4,8 @@ m/coin_animations/Big_Win23-rgba.mov from art/1920x1080/coin_animations/Big_Win/
 FFmpeg encodes the frames, piped to it as raw pixels, as H.264 (libx264, yuv420p) at the selected CRF and frame rate,
 which defaults to 1000 / frameTime, in a QuickTime or MP4 file. The packed formats put grayscale alpha below
 (valpha), above (valpha-top), to the right (halpha), or to the left (halpha-left) of the premultiplied picture.
-Opaque shows the picture over black.
+Opaque shows the picture over black. A size other than the frames' scales the picture and its mask, each with Lanczos,
+the picture premultiplied so its edges do not darken.
 H.264 in yuv420p needs an even width and height: an odd one gets a transparent column or row on its right or bottom.
 """
 
@@ -18,11 +19,12 @@ import subprocess
 from collections.abc import Callable, Iterable
 from itertools import chain
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 import numpy as np
+from PIL import Image
 
-from egt_gda_sync.assets.movies import PACKED_ALPHA_LAYOUTS, PackedAlphaFormat, describe_movie, movie_images
+from egt_gda_sync.assets.movies import PACKED_ALPHA_LAYOUTS, PackedAlphaFormat, describe_movie, movie_images, packed_planes
 from egt_gda_sync.images.image_compare import decode_image
 
 MovieFormat = Literal[PackedAlphaFormat, "opaque"]
@@ -32,6 +34,8 @@ MIN_CRF = 0
 MAX_CRF = 51
 DEFAULT_GOP_SIZE = 250
 MAX_GOP_SIZE = 2_147_483_647
+# The largest width or height of a movie's picture, without its packed alpha mask.
+MAX_SIZE = 8192
 # The frames whose alpha suggests the format, at equal steps across the sequence: decoding all of them takes a while.
 ALPHA_SAMPLES = 5
 # A frame with any pixel more transparent than this has alpha.
@@ -40,6 +44,8 @@ ENCODE_TIMEOUT = 1800
 RESOLUTION = re.compile(r"\d{3,5}x\d{3,5}")
 
 Progress = Callable[[int, int], None]
+# A picture's width and height.
+Size = tuple[int, int]
 
 
 def ffmpeg() -> str:
@@ -141,28 +147,52 @@ def ffmpeg_arguments(size: str, rate: str, container: str, output: str, *, crf: 
     ]
 
 
-def movie_frame(image: np.ndarray, movie_format: str, width: int, height: int) -> bytes:
-    """Even-sized RGB pixels with the premultiplied picture and the mask in the requested layout."""
-    if image.shape[:2] != (height, width):
-        padded = np.zeros((height, width, 4), np.uint8)
-        padded[:image.shape[0], :image.shape[1]] = image
-        image = padded
+def scaled(plane: np.ndarray, size: Size | None) -> np.ndarray:
+    """An RGB or grayscale plane at size, resampled with Lanczos, or the plane itself when it has that size already."""
+    if size is None or (plane.shape[1], plane.shape[0]) == size:
+        return plane
+    return np.asarray(Image.fromarray(plane).resize(size, Image.Resampling.LANCZOS))
+
+
+def padded(plane: np.ndarray, width: int, height: int) -> np.ndarray:
+    """A plane with black columns on its right and rows at its bottom up to width and height."""
+    if plane.shape[:2] == (height, width):
+        return plane
+    result = np.zeros((height, width, *plane.shape[2:]), np.uint8)
+    result[:plane.shape[0], :plane.shape[1]] = plane
+    return result
+
+
+def movie_frame(image: np.ndarray, movie_format: str, width: int, height: int, size: Size | None = None) -> bytes:
+    """Even-sized RGB pixels with the premultiplied picture, scaled to size, and the mask in the requested layout."""
     alpha = image[..., 3:4].astype(np.uint16)
-    picture = ((image[..., :3].astype(np.uint16) * alpha + 127) // 255).astype(np.uint8)
+    picture = padded(scaled(((image[..., :3].astype(np.uint16) * alpha + 127) // 255).astype(np.uint8), size), width, height)
     if (layout := PACKED_ALPHA_LAYOUTS.get(movie_format)) is not None:
         axis, alpha_first = layout
-        mask = np.repeat(image[..., 3:4], 3, axis=2)
+        mask = np.repeat(padded(scaled(np.ascontiguousarray(image[..., 3]), size), width, height)[..., None], 3, axis=2)
         tiles = (mask, picture) if alpha_first else (picture, mask)
         picture = np.concatenate(tiles, axis=axis)
     return np.ascontiguousarray(picture).tobytes()
 
 
+def scaled_packed(image: np.ndarray, layout: PackedAlphaFormat, size: Size) -> np.ndarray:
+    """A decoded frame of a packed alpha movie, opaque RGBA, with its picture and mask each scaled to size and padded
+    to an even size, packed in the same layout."""
+    width, height = padded_size(*size)
+    picture, mask = (padded(scaled(np.ascontiguousarray(plane[..., :3]), size), width, height)
+                     for plane in packed_planes(image, layout))
+    axis, alpha_first = PACKED_ALPHA_LAYOUTS[layout]
+    packed = np.concatenate((mask, picture) if alpha_first else (picture, mask), axis=axis)
+    return np.concatenate((packed, np.full((*packed.shape[:2], 1), 255, np.uint8)), axis=2)
+
+
 def encode_movie(frames: list[tuple[Path, dict | None]], frame_time: int, movie_format: str, target: Path,
                  progress: Progress | None = None, *, fps: float | None = None, crf: int = DEFAULT_CRF,
-                 gop_size: int = DEFAULT_GOP_SIZE) -> dict:
+                 gop_size: int = DEFAULT_GOP_SIZE, size: Size | None = None) -> dict:
     """Encode a sequence's frames, (file, source rectangle) pairs, into target, which must not exist, and return the
-    movie's width, height, frames, frame rate and format. The movie is written next to target first and moved there
-    once complete. ValueError for frames of different sizes, a format it does not make, or a failed encoding."""
+    movie's width, height, frames, frame rate and format. The picture is scaled to size, (width, height), when given.
+    The movie is written next to target first and moved there once complete. ValueError for frames of different sizes,
+    a format it does not make, or a failed encoding."""
     if movie_format not in FORMATS:
         raise ValueError(f"A movie is made as {' or '.join(FORMATS)}, not {movie_format}")
     if not frames:
@@ -170,42 +200,57 @@ def encode_movie(frames: list[tuple[Path, dict | None]], frame_time: int, movie_
     if fps is None and frame_time <= 0:
         raise ValueError("The sequence's frameTime must be positive")
     facts = _encode((frame_image(*frame) for frame in frames), [frame[0].name for frame in frames], movie_format, target,
-                    progress, fps=fps, rate=f"1000/{frame_time}" if fps is None else str(fps), crf=crf, gop_size=gop_size)
+                    progress, fps=fps, rate=f"1000/{frame_time}" if fps is None else str(fps), crf=crf, gop_size=gop_size,
+                    size=size)
     return {**facts, "fps": round(1000 / frame_time if fps is None else fps, 3), "movieFormat": movie_format}
 
 
 def reencode_movie(source: Path, movie_format: str, target: Path, progress: Progress | None = None, *,
                    fps: float | None = None, crf: int = DEFAULT_CRF, gop_size: int = DEFAULT_GOP_SIZE,
-                   picture_layout: PackedAlphaFormat | None = None) -> dict:
-    """Encode a movie's own frames, taking only the picture when removing a packed alpha layout."""
+                   picture_layout: PackedAlphaFormat | None = None, size: Size | None = None) -> dict:
+    """Encode a movie's own frames, taking only the picture when removing a packed alpha layout. size scales the
+    picture, without its packed alpha mask: a movie that keeps its layout, movie_format, has its picture and mask scaled
+    apart."""
     described = describe_movie(str(source))
     if "movie" not in described:
         raise ValueError(described["movieError"])
     movie = described["movie"]
     fps = movie["fps"] if fps is None else fps
     names = [source.name] * movie["frames"]
-    facts = _encode(movie_images(source, picture_layout), names, "opaque", target, progress,
-                    fps=fps, rate=str(fps), crf=crf, gop_size=gop_size)
+    images = movie_images(source, picture_layout)
+    if size is not None and picture_layout is None and movie_format in PACKED_ALPHA_LAYOUTS:
+        _check_size(size)
+        layout, packed_size = cast(PackedAlphaFormat, movie_format), size
+        images, size = (scaled_packed(image, layout, packed_size) for image in images), None
+    facts = _encode(images, names, "opaque", target, progress, fps=fps, rate=str(fps), crf=crf, gop_size=gop_size, size=size)
     return {**facts, "fps": round(fps, 3), "movieFormat": movie_format}
 
 
+def _check_size(size: Size) -> None:
+    if len(size) != 2 or any(type(value) is not int or not 1 <= value <= MAX_SIZE for value in size):
+        raise ValueError(f"The movie's width and height must be integers from 1 to {MAX_SIZE}")
+
+
 def _encode(images: Iterable[np.ndarray], names: list[str], movie_format: str, target: Path, progress: Progress | None, *,
-            fps: float | None, rate: str, crf: int, gop_size: int) -> dict:
-    """Pipe RGBA images, which are named for the errors, through FFmpeg into target."""
+            fps: float | None, rate: str, crf: int, gop_size: int, size: Size | None = None) -> dict:
+    """Pipe RGBA images, which are named for the errors, through FFmpeg into target, their picture scaled to size."""
     if type(crf) is not int or not MIN_CRF <= crf <= MAX_CRF:
         raise ValueError(f"CRF must be an integer from {MIN_CRF} to {MAX_CRF}")
     if type(gop_size) is not int or not 0 <= gop_size <= MAX_GOP_SIZE:
         raise ValueError(f"GOP size must be an integer from 0 to {MAX_GOP_SIZE}")
     if fps is not None and (not math.isfinite(fps) or fps <= 0):
         raise ValueError("The frame rate must be a positive number")
+    if size is not None:
+        _check_size(size)
     container = {".mov": "mov", ".mp4": "mp4"}.get(target.suffix.lower())
     if container is None:
         raise ValueError("A movie is made as a .mov or .mp4 file")
     program = ffmpeg()
     remaining = iter(images)
     first = next(remaining)
-    size = first.shape[:2]
-    width, height = padded_size(size[1], size[0])
+    source = first.shape[:2]
+    picture = size or (source[1], source[0])
+    width, height = padded_size(*picture)
     count = 0
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f".{target.name}.{os.getpid()}.part")
@@ -216,10 +261,10 @@ def _encode(images: Iterable[np.ndarray], names: list[str], movie_format: str, t
     try:
         try:
             for index, image in enumerate(chain([first], remaining)):
-                if image.shape[:2] != size:
+                if image.shape[:2] != source:
                     raise ValueError(f"Frame {index + 1} ({names[index]}) is {image.shape[1]}×{image.shape[0]}, "
-                                     f"the first {size[1]}×{size[0]}: a movie's frames have one size")
-                process.stdin.write(movie_frame(image, movie_format, width, height))
+                                     f"the first {source[1]}×{source[0]}: a movie's frames have one size")
+                process.stdin.write(movie_frame(image, movie_format, width, height, size))
                 count = index + 1
                 if progress:
                     progress(count, len(names))
@@ -241,4 +286,4 @@ def _encode(images: Iterable[np.ndarray], names: list[str], movie_format: str, t
         raise
     finally:
         process.stderr.close()
-    return {"width": width, "height": height, "frames": count, "padded": (height, width) != size}
+    return {"width": width, "height": height, "frames": count, "padded": (width, height) != picture}

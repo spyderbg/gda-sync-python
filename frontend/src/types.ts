@@ -147,6 +147,8 @@ export interface MovieOptions {
   keys: [string, string | null, string | null][]; path: string; descriptors: string[]; formats: MovieFormat[]; movieFormat: MovieFormat;
   sequenceId: string | null; frameTime: number; fps: number; loopCount: number; loopTo: number | null; frames: number;
   language: string | null; resolution: string | null;
+  /** The source's picture, without a packed alpha mask, and the largest width or height it can be scaled to. */
+  width: number; height: number; maxSize: number;
   crf: number; crfValues: number[]; gopSize: number; maxGopSize: number;
   ffmpeg: { arguments: string[][]; sizes: Record<MovieFormat, string> };
 }

@@ -1,12 +1,16 @@
 // Egt::Game::AlphaFamily::TopperView (NordicTaleTopperView/TopperView.h/.cpp): the topper screen's
-// picture (TopperView.json).
+// picture (TopperView.json's image_game_background). The C++ draws the image once into a texture of the topper's
+// renderer and then draws that texture each frame (BuildTopperCache, BlitTopperCache); the browser has no topper
+// renderer to draw into, so it draws the image each frame, as the C++ does until its cache is built.
 
 import type { Runtime } from '@game/engine/GameCore/RuntimeAccess';
 import type { DrawList } from '@game/engine/GameVideoCtrl/DrawList';
 import { type ITopperView, ITopperView as ITopperViewToken } from '@game/alpha_family/libs/AlphaFamily/Views/IOverlayViews.bridge';
 import { BaseView } from '@game/alpha_family/libs/AlphaFamilyVideoCtrl/BaseView';
+import { ImageElement } from '@game/engine/GameVideoCtrl/ViewElements/ImageElement';
 
 const TopperViewId = 'TopperView';
+const TopperBackgroundImageId = 'image_game_background';
 
 export class TopperView extends BaseView implements ITopperView {
   constructor() {
@@ -21,17 +25,22 @@ export class TopperView extends BaseView implements ITopperView {
   }
 
   Deinit() {
+    this.DeinitElementsList();
     this.RuntimeRemove(ITopperViewToken);
   }
 
   Process() {
-    super.Process();
-    this.m_elementsList.Update();
+    if (this.m_elementsList.IsDirty()) {
+      this.ReloadElementsList();
+    }
   }
 
   Draw(drawList: DrawList) {
     if (!this.IsVisible()) return;
-    this.m_elementsList.Draw(drawList);
+
+    if (!this.m_elementsList.IsLoaded()) return;
+
+    this.m_elementsList.TryGet(TopperBackgroundImageId, ImageElement)?.Draw(drawList);
   }
 
   RefreshAnimations() {}

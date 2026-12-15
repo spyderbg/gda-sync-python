@@ -134,7 +134,7 @@ def movie_images(path: Path | str, picture_layout: PackedAlphaFormat | None = No
                 break
             decoded += 1
             if picture_layout is not None:
-                frame, _mask = _packed_planes(frame, picture_layout)
+                frame, _mask = packed_planes(frame, picture_layout)
                 if not frame.size:
                     raise ValueError("The movie frame is too small for its packed alpha layout")
             yield cv2.cvtColor(frame, cv2.COLOR_BGR2RGBA)
@@ -148,7 +148,7 @@ def _frame_at(capture: cv2.VideoCapture, index: int) -> np.ndarray | None:
     return frame if ok else None
 
 
-def _packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[np.ndarray, np.ndarray]:
+def packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[np.ndarray, np.ndarray]:
     axis, alpha_first = PACKED_ALPHA_LAYOUTS[movie_format]
     half = frame.shape[axis] // 2
     first, second, _ = np.split(frame, (half, half * 2), axis=axis)
@@ -157,7 +157,7 @@ def _packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[
 
 def unstacked(frame: np.ndarray, movie_format: PackedAlphaFormat = "valpha") -> np.ndarray:
     """Recover the straight BGRA picture from a premultiplied picture and its grayscale mask."""
-    color, mask = _packed_planes(frame, movie_format)
+    color, mask = packed_planes(frame, movie_format)
     if not color.size:
         return frame
     alpha = cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)

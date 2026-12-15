@@ -7,6 +7,14 @@ Versions follow the project's single-digit major.minor.build scheme.
 
 ## [Unreleased]
 
+### Added
+
+- Let Make movie scale the movie to another width and height, keeping the aspect ratio unless that is unticked
+
+### Fixed
+
+- Read a resource descriptor as the type its lists say, not its file name, so a descriptor under another name, such as Nordic Tale's RssImagesSeqDataToMovies.json, no longer stops the asset report, the GDA sync and the Play page
+
 ## [2.2.0] - 2026-11-30
 
 ### Changed

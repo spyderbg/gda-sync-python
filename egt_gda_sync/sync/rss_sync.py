@@ -31,7 +31,7 @@ from typing import Any, NamedTuple
 
 from egt_gda_sync.images.image_cache import CompareCache, FileHashes
 from egt_gda_sync.images.image_compare import IMAGE_EXTENSIONS, ImageMatcher, Query, Settings, Target, workers
-from egt_gda_sync.sync.rss_schemas import DOCUMENT_TYPES, Frame, ImageSequence, parse_dataclass
+from egt_gda_sync.sync.rss_schemas import Frame, ImageSequence, parse_document
 from egt_gda_sync.assets.movies import MovieMatcher, is_movie
 from egt_gda_sync.assets.rtf import describe_rtf
 from egt_gda_sync.assets.views import DESCRIPTOR_SUFFIX, VIEW_SUFFIX, describe_view, is_view
@@ -141,7 +141,8 @@ def make_config(settings: dict) -> Config:
 
 
 def load_documents(game_dir: Path, required: bool = True) -> dict[Path, Any]:
-    """Load every local *Data.json and any descriptor named by an include; a game without any is an error if required."""
+    """Load every local *Data.json and any descriptor named by an include, whatever its name, each as the type its lists
+    say (rss_schemas.document_type); a game without any is an error if required."""
     documents: dict[Path, Any] = {}
 
     def load(path: Path) -> None:
@@ -150,10 +151,7 @@ def load_documents(game_dir: Path, required: bool = True) -> dict[Path, Any]:
             return
         if not path.is_file():
             raise ValueError(f"included descriptor does not exist: {path}")
-        cls = DOCUMENT_TYPES.get(path.name)
-        if cls is None:
-            raise ValueError(f"unsupported resource descriptor: {path}")
-        document = parse_dataclass(cls, json.loads(path.read_text(encoding="utf-8-sig")), str(path))
+        document = parse_document(json.loads(path.read_text(encoding="utf-8-sig")), str(path))
         documents[path] = document
         for included in getattr(document, "include", ()):
             load(path.parent / included)
@@ -163,6 +161,31 @@ def load_documents(game_dir: Path, required: bool = True) -> dict[Path, Any]:
     if required and not documents:
         raise ValueError(f"no *Data.json descriptors found in {game_dir}")
     return documents
+
+
+def descriptor_paths(game_dir: Path) -> set[Path]:
+    """The files the game loads as descriptors, by their resolved paths: every local *Data.json and every file an include
+    names, whatever its name. Unlike load_documents it reads them leniently: a file that is not valid JSON is still a
+    descriptor, but names no includes."""
+    found: set[Path] = set()
+
+    def visit(path: Path) -> None:
+        path = path.resolve()
+        if path in found or not path.is_file():
+            return
+        found.add(path)
+        try:
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return
+        includes = value.get("include") if isinstance(value, dict) else None
+        for included in includes if isinstance(includes, list) else ():
+            if isinstance(included, str):
+                visit(path.parent / included)
+
+    for descriptor in sorted(game_dir.rglob("*Data.json")):
+        visit(descriptor)
+    return found
 
 
 def declared_paths(value: Any, sequence: ImageSequence | None = None) -> Iterator[tuple[str, ImageSequence | None, Any]]:
