@@ -213,6 +213,23 @@ def set_movie_format(descriptor: Path, text: str, game_dir: Path, movie: Path, m
     return text, changed
 
 
+def set_movie_path(descriptor: Path, text: str, game_dir: Path, movie: Path, path: str) -> tuple[str, int]:
+    """Point every Movie entry for this file at path, relative to the game folder, keeping the rest of the text. Returns
+    the text and how many entries it changed."""
+    root = parse(text)
+    movies = root.member("movies")
+    edits: list[tuple[int, int]] = []
+    for _index, entry in movies.members if movies and movies.kind == "list" else ():
+        # JSON reads the last of repeated keys.
+        current = next((node for key, node in reversed(entry.members) if key == "path"), None) if entry.kind == "object" else None
+        if current is not None and isinstance(current.value, str) and (game_dir / current.value).resolve() == movie:
+            edits.append((current.start, current.end))
+    for start, end in sorted(edits, reverse=True):
+        text = text[:start] + json.dumps(path) + text[end:]
+    if edits:
+        parse_document(json.loads(text), str(descriptor))
+    return text, len(edits)
+
 def remove_declarations(descriptor: Path, text: str, rows: list[dict], game_dir: Path) -> tuple[str, dict[str, int]]:
     """A descriptor's text without the declarations of the given rows of the GDA sync report, and how many members
     each row lost. The result must still be a descriptor of its type."""

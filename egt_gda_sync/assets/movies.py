@@ -1,9 +1,11 @@
 """Movies: the video files that RssMoviesData.json declares, such as m/coin_animations/Big_Win23-rgba.mov.
 
 OpenCV, with its FFmpeg backend, reads them: their facts (frame size, frame rate, frames, duration and codec), one frame
-as a thumbnail, and a fingerprint that the GDA sync matches with the GDA's movies (MovieMatcher). A movie of the
+as a thumbnail, and a fingerprint that the GDA sync matches with the GDA's movies (MovieMatcher). A movie of a
 packed alpha format stores a premultiplied picture and a grayscale mask, which a thumbnail composes into a
-transparent image.
+transparent image. The mask is as large as the picture below it (valpha), above it (valpha-top), to its right (halpha)
+or to its left (halpha-left); or, in halpha-rotated-<width>, turned a quarter clockwise and scaled to that width and the
+picture's height, to its right.
 
 The matching follows the image matching (egt_gda_sync.images.image_compare), on up to FRAMES frames taken at equal steps
 across each movie, each as a small gray thumbnail with its pHash and dHash (its fingerprint):
@@ -26,12 +28,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import math
+import re
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import cv2
 import numpy as np
@@ -41,16 +44,27 @@ from egt_gda_sync.images.image_compare import (EVALUATION_KEYS, Query, Target, d
                                                pooled, resized, ssim)
 
 # The movies the library lists, with the type the browser plays each as: a QuickTime file is an ISO media file like an
-# MP4 one, and browsers play its H.264 video as MP4.
-MOVIE_EXTENSIONS = {"mov": "video/mp4", "mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm"}
-PackedAlphaFormat = Literal["valpha", "valpha-top", "halpha", "halpha-left"]
-# NumPy concatenation axis and whether the alpha mask comes before the picture.
+# MP4 one, and browsers play its H.264 video as MP4. Browsers play only some codecs (BROWSER_CODECS): a movie of another,
+# such as an MPEG-2 .mpg, plays from an H.264 copy (egt_gda_sync.assets.movie_maker.browser_copy).
+MOVIE_EXTENSIONS = {"mov": "video/mp4", "mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm",
+                    "mpg": "video/mpeg", "mpeg": "video/mpeg", "avi": "video/x-msvideo"}
+# The codecs that browsers play, as OpenCV names them, in lower case.
+BROWSER_CODECS = frozenset({"h264", "avc1", "avc3", "x264", "vp08", "vp80", "vp09", "vp90", "av01"})
+# The containers whose frame count OpenCV estimates from their duration: their frames are counted by decoding them.
+COUNTED_EXTENSIONS = frozenset({"mpg", "mpeg"})
+# A packed alpha layout, such as valpha or halpha-rotated-500 (ROTATED_ALPHA).
+PackedAlphaFormat = str
+# The layouts whose mask is as large as the picture: NumPy concatenation axis and whether the mask comes first.
 PACKED_ALPHA_LAYOUTS = {
     "valpha": (0, False),
     "valpha-top": (0, True),
     "halpha": (1, False),
     "halpha-left": (1, True),
 }
+# The mask turned a quarter clockwise, scaled to the width the name ends with and the picture's height, to its right.
+ROTATED_ALPHA_PREFIX = "halpha-rotated-"
+ROTATED_ALPHA = re.compile(r"halpha-rotated-([1-9][0-9]{0,4})")
+PACKED_ALPHA_PATTERN = r"^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4})$"
 # The version of the fingerprint: cached fingerprints of another are made again.
 VERSION = 1
 # The frames of a fingerprint, at most, and the size of their gray thumbnails. A movie of up to FRAMES frames keeps every
@@ -86,6 +100,21 @@ def is_movie(path: Path | str) -> bool:
     return Path(path).suffix[1:].lower() in MOVIE_EXTENSIONS
 
 
+def rotated_mask_width(movie_format: str | None) -> int | None:
+    """The width of a halpha-rotated-<width> movie's mask, or None for another format."""
+    match = ROTATED_ALPHA.fullmatch(movie_format or "")
+    return int(match.group(1)) if match else None
+
+
+def is_packed_alpha(movie_format: str | None) -> bool:
+    return movie_format in PACKED_ALPHA_LAYOUTS or rotated_mask_width(movie_format) is not None
+
+
+def plays_in_browser(codec: str | None) -> bool:
+    """Whether browsers play a movie of the codec that OpenCV names; an unknown codec is tried as it is."""
+    return not codec or codec.lower() in BROWSER_CODECS
+
+
 class _Capture:
     """An opened movie, released on exit."""
 
@@ -102,10 +131,22 @@ class _Capture:
         self.capture.release()
 
 
-def _facts(capture: cv2.VideoCapture) -> dict:
-    """A movie's frame size, frame rate, frames, duration in seconds and codec, as its container declares them."""
+def _frame_count(path: Path | str) -> int:
+    """The frames of a movie, counted by decoding them."""
+    with _Capture(path) as capture:
+        count = 0
+        while capture.grab():
+            count += 1
+    return count
+
+
+def _facts(capture: cv2.VideoCapture, path: Path | str) -> dict:
+    """A movie's frame size, frame rate, frames, duration in seconds and codec, as its container declares them; the frames
+    of a container that only estimates them (COUNTED_EXTENSIONS) are counted."""
     fps = capture.get(cv2.CAP_PROP_FPS) or 0.0
     frames = max(0, int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+    if Path(path).suffix[1:].lower() in COUNTED_EXTENSIONS:
+        frames = _frame_count(path)
     fourcc = int(capture.get(cv2.CAP_PROP_FOURCC) or 0)
     codec = "".join(chr((fourcc >> shift) & 0xFF) for shift in (0, 8, 16, 24)).strip("\0 ") if fourcc else ""
     return {"width": int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), "height": int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT)),
@@ -117,7 +158,7 @@ def describe_movie(path: str) -> dict:
     """The facts of a movie, with its frame size as its dimensions, or the reason it cannot be read."""
     try:
         with _Capture(path) as capture:
-            facts = _facts(capture)
+            facts = _facts(capture, path)
     except (ValueError, cv2.error) as error:
         return {"movieError": str(error)}
     return {"movie": facts, "dimensions": {"width": facts["width"], "height": facts["height"], "format": facts.get("codec", "video")}}
@@ -149,6 +190,14 @@ def _frame_at(capture: cv2.VideoCapture, index: int) -> np.ndarray | None:
 
 
 def packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[np.ndarray, np.ndarray]:
+    """A packed frame's picture and its mask, each with the frame's channels and the picture's size: empty when the frame
+    is too small for the layout. A rotated mask is turned back and scaled to the picture's size."""
+    if (mask_width := rotated_mask_width(movie_format)) is not None:
+        height, width = frame.shape[0], frame.shape[1] - mask_width
+        if width <= 0 or not height:
+            return frame[:, :0], frame[:, :0]
+        mask = cv2.resize(np.ascontiguousarray(frame[:, width:]), (height, width), interpolation=cv2.INTER_CUBIC)
+        return frame[:, :width], cv2.rotate(mask, cv2.ROTATE_90_COUNTERCLOCKWISE)
     axis, alpha_first = PACKED_ALPHA_LAYOUTS[movie_format]
     half = frame.shape[axis] // 2
     first, second, _ = np.split(frame, (half, half * 2), axis=axis)
@@ -196,7 +245,7 @@ def movie_fingerprint(path: Path) -> dict:
     A movie that cannot be read has only an error."""
     try:
         with _Capture(path) as capture:
-            facts = _facts(capture)
+            facts = _facts(capture, path)
             stride = max(1, -(-facts["frames"] // FRAMES))
             frames: list[np.ndarray] = []
             if facts["frames"] <= SEQUENTIAL_FRAMES:

@@ -10,6 +10,11 @@ Versions follow the project's single-digit major.minor.build scheme.
 ### Added
 
 - Let Make movie scale the movie to another width and height, keeping the aspect ratio unless that is unticked
+- Let Make movie encode with H.265 / HEVC, MPEG-2 (.mpg, without B-frames, capped at 16 Mbit/s) or MPEG-4 Part 2 besides H.264, each with its quality setting (a CRF, or a q:v quantizer); MPEG-2 is encoded at the nearest frame rate it stores, every frame kept
+- Add the `halpha-rotated-<width>` packed alpha layout, whose mask is turned a quarter clockwise and scaled to a chosen width and the picture's height, on the right, which the previews and the Play page compose
+- Let Make movie of a movie make a new file at another path, the movie staying and its RSS keys moving to the new file unless that is unticked, and in any format, its own frames' alpha repacked in another layout and its entries declaring it
+- Highlight in Make movie's FFmpeg command the arguments that the field being edited sets
+- List .mpg, .mpeg and .avi files as movies, count an MPEG movie's frames exactly, and play a movie whose codec browsers do not play, such as MPEG-2, from an H.264 copy kept in the app data folder's movie-copies
 
 ### Fixed
 

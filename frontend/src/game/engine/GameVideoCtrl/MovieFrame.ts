@@ -1,5 +1,5 @@
 import type { MovieAlphaFormat } from '../../../types';
-import { composeMovieAlpha, isMovieAlphaFormat, movieAlphaRects } from './movieAlpha';
+import { composeMovieAlpha, isMovieAlphaFormat, movieAlphaRects, type MovieAlphaRects } from './movieAlpha';
 
 // Compose the premultiplied picture and its grayscale mask on the GPU (WebGL), with a 2D canvas fallback.
 //
@@ -8,12 +8,13 @@ import { composeMovieAlpha, isMovieAlphaFormat, movieAlphaRects } from './movieA
 
 const VERTEX = `attribute vec2 p; varying vec2 uv;
 void main() { uv = vec2(p.x, 1.0 - p.y) ; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+// The mask's texture point is alphaOffset + uv.x * alphaU + uv.y * alphaV: the picture's tile beside it, or, for a mask
+// turned a quarter clockwise, the picture's columns down its rows and its rows leftwards along its columns.
 const FRAGMENT = `precision mediump float; varying vec2 uv; uniform sampler2D frame;
-uniform vec2 tileSize, pictureOffset, alphaOffset;
+uniform vec2 tileSize, pictureOffset, alphaOffset, alphaU, alphaV;
 void main() {
-  vec2 point = uv * tileSize;
-  vec3 color = texture2D(frame, point + pictureOffset).rgb;
-  float alpha = texture2D(frame, point + alphaOffset).r;
+  vec3 color = texture2D(frame, uv * tileSize + pictureOffset).rgb;
+  float alpha = texture2D(frame, alphaOffset + uv.x * alphaU + uv.y * alphaV).r;
   gl_FragColor = vec4(min(color, vec3(alpha)), alpha);
 }`;
 
@@ -23,7 +24,7 @@ export class MovieFrame {
   private canvas: HTMLCanvasElement | OffscreenCanvas | null = null;
   private gl: WebGLRenderingContext | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
-  private uniforms: { tile: WebGLUniformLocation | null; picture: WebGLUniformLocation | null; alpha: WebGLUniformLocation | null } | null = null;
+  private uniforms: Record<'tile' | 'picture' | 'alpha' | 'alphaU' | 'alphaV', WebGLUniformLocation | null> | null = null;
   private composedTime = -1;
   private format?: MovieAlphaFormat;
 
@@ -85,6 +86,8 @@ export class MovieFrame {
       tile: gl.getUniformLocation(program, 'tileSize'),
       picture: gl.getUniformLocation(program, 'pictureOffset'),
       alpha: gl.getUniformLocation(program, 'alphaOffset'),
+      alphaU: gl.getUniformLocation(program, 'alphaU'),
+      alphaV: gl.getUniformLocation(program, 'alphaV'),
     };
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -100,13 +103,23 @@ export class MovieFrame {
     return true;
   }
 
-  private ComposeGl(video: HTMLVideoElement, rects: ReturnType<typeof movieAlphaRects>) {
+  private ComposeGl(video: HTMLVideoElement, rects: MovieAlphaRects) {
     const gl = this.gl!;
-    const { tile, picture, alpha } = this.uniforms!;
+    const { tile, picture, alpha, alphaU, alphaV } = this.uniforms!;
     const { videoWidth, videoHeight } = video;
     gl.uniform2f(tile, rects.width / videoWidth, rects.height / videoHeight);
     gl.uniform2f(picture, rects.pictureX / videoWidth, rects.pictureY / videoHeight);
-    gl.uniform2f(alpha, rects.alphaX / videoWidth, rects.alphaY / videoHeight);
+    const maskWidth = rects.alphaWidth / videoWidth;
+    const maskHeight = rects.alphaHeight / videoHeight;
+    if (rects.rotated) {
+      gl.uniform2f(alpha, rects.alphaX / videoWidth + maskWidth, rects.alphaY / videoHeight);
+      gl.uniform2f(alphaU, 0, maskHeight);
+      gl.uniform2f(alphaV, -maskWidth, 0);
+    } else {
+      gl.uniform2f(alpha, rects.alphaX / videoWidth, rects.alphaY / videoHeight);
+      gl.uniform2f(alphaU, maskWidth, 0);
+      gl.uniform2f(alphaV, 0, maskHeight);
+    }
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

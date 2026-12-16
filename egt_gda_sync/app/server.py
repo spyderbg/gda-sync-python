@@ -25,8 +25,9 @@ from egt_gda_sync import APP_ID, __version__
 from egt_gda_sync.app.desktop import choose_folder, open_in_code, open_on_desktop, platform_label
 from egt_gda_sync.app.errors import AppError
 from egt_gda_sync.assets.fonts import FONT_EXTENSIONS, facts_header
-from egt_gda_sync.assets.movie_maker import DEFAULT_CRF, DEFAULT_GOP_SIZE, MAX_CRF, MAX_GOP_SIZE, MAX_SIZE as MAX_MOVIE_SIZE, MIN_CRF, MovieFormat
-from egt_gda_sync.assets.movies import PackedAlphaFormat, is_movie
+from egt_gda_sync.assets.movie_maker import (DEFAULT_ENCODER, ENCODER_PATTERN, MAX_GOP_SIZE, MAX_SIZE as MAX_MOVIE_SIZE,
+                                            MOVIE_FORMAT_PATTERN)
+from egt_gda_sync.assets.movies import PACKED_ALPHA_PATTERN, is_movie
 from egt_gda_sync.game.project import (MAX_EXPORT_BYTES, MAX_LAYOUT_IMAGE_BYTES, MAX_SCREENSHOT_BYTES, GameProject,
                                        agent_status, game_source_path)
 from egt_gda_sync.game.rng_server import MAX_QUEUE, MAX_RANDOMS, MAX_SEQUENCE, UINT32, GameServer
@@ -329,6 +330,11 @@ class RemoveAssetBody(_Body):
 
 
 MovieDimension = Annotated[int, Field(strict=True, ge=1, le=MAX_MOVIE_SIZE)]
+# A movie's format, such as valpha or halpha-rotated-500, and its encoder, such as h264 or mpeg2.
+MovieFormat = Annotated[str, Field(strict=True, pattern=MOVIE_FORMAT_PATTERN)]
+MovieEncoder = Annotated[str, Field(strict=True, pattern=ENCODER_PATTERN)]
+# The encoder's quality: a CRF or a q:v quantizer, which encode_movie checks against the encoder's range.
+MovieQuality = Annotated[int, Field(strict=True, ge=0, le=63)]
 
 
 def _movie_size(body):
@@ -339,17 +345,18 @@ def _movie_size(body):
 
 class MovieBody(_Body):
     """A movie made from an image sequence of the asset report: its new id, its path relative to the game folder, the
-    descriptor that declares it, relative to the game folder, its format, optional FPS, CRF, and GOP size overrides,
-    whether it replaces a file already at its path, whether it is declared under the id (else only the file is made),
+    descriptor that declares it, relative to the game folder, its format, its encoder, optional FPS, quality (the
+    encoder's CRF or q:v) and GOP size overrides, whether it replaces a file already at its path, whether it is declared under the id (else only the file is made),
     and an optional width and height that its picture is scaled to, given together."""
     asset: Text4K
     id: Text4K
     path: Text4K
     descriptor: Text4K
     movieFormat: MovieFormat
+    encoder: MovieEncoder = DEFAULT_ENCODER
     fps: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)] | None = None
-    crf: Annotated[int, Field(strict=True, ge=MIN_CRF, le=MAX_CRF)] = DEFAULT_CRF
-    gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] = DEFAULT_GOP_SIZE
+    quality: MovieQuality | None = None
+    gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] | None = None
     overwrite: bool = False
     declare: bool = True
     width: MovieDimension | None = None
@@ -362,14 +369,19 @@ class MovieBody(_Body):
 
 class RecreateMovieBody(_Body):
     """A movie of the asset report whose file is encoded again, keeping its path and RSS keys: the source, an image
-    sequence's asset id or the movie's own for its own frames, its format, the frame rate, CRF, and GOP size, and an
+    sequence's asset id or the movie's own for its own frames, its format, its encoder, the frame rate, quality, and GOP
+    size, a path, relative to the game folder, for a new file in its place, whose RSS keys move to it unless moveKeys is
+    false, and an
     optional width and height that its picture, without a packed alpha mask, is scaled to, given together."""
     asset: Text4K
     source: Text4K
     movieFormat: MovieFormat
+    encoder: MovieEncoder = DEFAULT_ENCODER
     fps: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-    crf: Annotated[int, Field(strict=True, ge=MIN_CRF, le=MAX_CRF)] = DEFAULT_CRF
-    gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] = DEFAULT_GOP_SIZE
+    quality: MovieQuality | None = None
+    gopSize: Annotated[int, Field(strict=True, ge=0, le=MAX_GOP_SIZE)] | None = None
+    path: Text4K | None = None
+    moveKeys: bool = True
     width: MovieDimension | None = None
     height: MovieDimension | None = None
 
@@ -650,7 +662,7 @@ def create_app(
 
     @app.get("/api/rss-sync/movie-frame")
     def rss_sync_movie_frame(file: Annotated[str, Query(max_length=4096)], stacked: bool = False,
-                             alphaFormat: PackedAlphaFormat | None = None) -> Response:
+                             alphaFormat: Annotated[str | None, Query(max_length=40, pattern=PACKED_ALPHA_PATTERN)] = None) -> Response:
         data, mime = library.movie_thumbnail(file, alphaFormat or ("valpha" if stacked else None))
         return Response(data, media_type=mime, headers={"Content-Security-Policy": PREVIEW_CSP})
 
@@ -845,7 +857,8 @@ def create_app(
     @app.post("/api/asset-report/movie")
     def create_movie(body: MovieBody) -> dict:
         return library.create_movie(body.asset, body.id, body.path, body.descriptor, body.movieFormat,
-                                    fps=body.fps, crf=body.crf, gop_size=body.gopSize, overwrite=body.overwrite,
+                                    fps=body.fps, encoder=body.encoder, quality=body.quality, gop_size=body.gopSize,
+                                    overwrite=body.overwrite,
                                     size=None if body.width is None else (body.width, body.height),
                                     declare=body.declare)
 
@@ -856,8 +869,9 @@ def create_app(
 
     @app.post("/api/asset-report/movie-file")
     def recreate_movie(body: RecreateMovieBody) -> dict:
-        return library.recreate_movie(body.asset, body.source, body.movieFormat, body.fps, body.crf, body.gopSize,
-                                      None if body.width is None else (body.width, body.height))
+        return library.recreate_movie(body.asset, body.source, body.movieFormat, body.fps, body.encoder, body.quality,
+                                      body.gopSize, None if body.width is None else (body.width, body.height),
+                                      path=body.path, move_keys=body.moveKeys)
 
     @app.get("/api/asset-report/uses")
     def asset_uses(asset: Annotated[str, Query(max_length=4096)]) -> dict:

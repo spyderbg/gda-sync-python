@@ -1,10 +1,32 @@
 import type { MovieAlphaFormat } from '../../../types';
 
-export function isMovieAlphaFormat(format: string | undefined): format is MovieAlphaFormat {
-  return format === 'valpha' || format === 'valpha-top' || format === 'halpha' || format === 'halpha-left';
+// A packed alpha movie stores its premultiplied picture and a grayscale mask in one frame: the mask as large as the
+// picture below it (valpha), above it (valpha-top), to its right (halpha) or to its left (halpha-left); or, in
+// halpha-rotated-<width>, turned a quarter clockwise and scaled to that width and the picture's height, to its right.
+const ROTATED = /^halpha-rotated-([1-9]\d{0,4})$/;
+
+/** The width of a halpha-rotated-<width> movie's mask, or null for another format. */
+export function rotatedMaskWidth(format: string | undefined): number | null {
+  const match = ROTATED.exec(format ?? '');
+  return match ? Number(match[1]) : null;
 }
 
+export function isMovieAlphaFormat(format: string | undefined): format is MovieAlphaFormat {
+  return format === 'valpha' || format === 'valpha-top' || format === 'halpha' || format === 'halpha-left'
+    || rotatedMaskWidth(format) !== null;
+}
+
+/** Where a packed frame's picture and mask are, in video pixels: the picture's size and position, the mask's position
+ * and size, and whether the mask is turned a quarter clockwise. A frame too small for its layout has an empty picture. */
 export function movieAlphaRects(videoWidth: number, videoHeight: number, format: MovieAlphaFormat) {
+  const maskWidth = rotatedMaskWidth(format);
+  if (maskWidth !== null) {
+    const width = Math.max(0, videoWidth - maskWidth);
+    return {
+      width, height: videoHeight, pictureX: 0, pictureY: 0,
+      alphaX: width, alphaY: 0, alphaWidth: maskWidth, alphaHeight: videoHeight, rotated: true,
+    };
+  }
   const horizontal = format === 'halpha' || format === 'halpha-left';
   const width = horizontal ? Math.floor(videoWidth / 2) : videoWidth;
   const height = horizontal ? videoHeight : Math.floor(videoHeight / 2);
@@ -14,33 +36,59 @@ export function movieAlphaRects(videoWidth: number, videoHeight: number, format:
     pictureY: format === 'valpha-top' ? height : 0,
     alphaX: format === 'halpha' ? width : 0,
     alphaY: format === 'valpha' ? height : 0,
+    alphaWidth: width, alphaHeight: height, rotated: false,
   };
 }
 
-const snapshots = new WeakMap<CanvasRenderingContext2D, CanvasRenderingContext2D>();
+export type MovieAlphaRects = ReturnType<typeof movieAlphaRects>;
 
-export function composeMovieAlpha(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, rects: ReturnType<typeof movieAlphaRects>) {
-  const { width, height, pictureX, pictureY, alphaX, alphaY } = rects;
+interface Snapshot { snapshot: CanvasRenderingContext2D; frame: CanvasRenderingContext2D | null }
+const snapshots = new WeakMap<CanvasRenderingContext2D, Snapshot>();
+
+function context(alpha: boolean) {
+  return document.createElement('canvas').getContext('2d', { alpha, willReadFrequently: true });
+}
+
+function resize(context: CanvasRenderingContext2D, width: number, height: number) {
+  if (context.canvas.width !== width || context.canvas.height !== height) {
+    context.canvas.width = width;
+    context.canvas.height = height;
+  }
+}
+
+export function composeMovieAlpha(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, rects: MovieAlphaRects) {
+  const { width, height, pictureX, pictureY, alphaX, alphaY, alphaWidth, alphaHeight, rotated } = rects;
   const { width: outputWidth, height: outputHeight } = ctx.canvas;
-  let snapshot = snapshots.get(ctx);
-  if (!snapshot) {
-    const context = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
-    if (!context) return;
-    snapshots.set(ctx, context);
-    snapshot = context;
+  let state = snapshots.get(ctx);
+  if (!state) {
+    const snapshot = context(false);
+    if (!snapshot) return;
+    state = { snapshot, frame: null };
+    snapshots.set(ctx, state);
   }
-  const horizontal = pictureX !== alphaX;
-  const packedWidth = width * (horizontal ? 2 : 1);
-  const packedHeight = height * (horizontal ? 1 : 2);
-  const snapshotWidth = outputWidth * (horizontal ? 2 : 1);
-  const snapshotHeight = outputHeight * (horizontal ? 1 : 2);
-  if (snapshot.canvas.width !== snapshotWidth || snapshot.canvas.height !== snapshotHeight) {
-    snapshot.canvas.width = snapshotWidth;
-    snapshot.canvas.height = snapshotHeight;
-  }
+  const { snapshot } = state;
+  const horizontal = rotated || pictureX !== alphaX;
+  resize(snapshot, outputWidth * (horizontal ? 2 : 1), outputHeight * (horizontal ? 1 : 2));
   // Playback can advance between two draws from a video. Both tiles must come from the same snapshot.
-  snapshot.drawImage(video, 0, 0, packedWidth, packedHeight, 0, 0, snapshotWidth, snapshotHeight);
-  const alpha = snapshot.getImageData(alphaX ? outputWidth : 0, alphaY ? outputHeight : 0, outputWidth, outputHeight).data;
+  if (rotated) {
+    // The frame is copied once, then its picture is scaled to the output and its mask turned back beside it.
+    state.frame ??= context(false);
+    const frame = state.frame;
+    if (!frame) return;
+    resize(frame, video.videoWidth, video.videoHeight);
+    frame.drawImage(video, 0, 0);
+    snapshot.drawImage(frame.canvas, pictureX, pictureY, width, height, 0, 0, outputWidth, outputHeight);
+    snapshot.save();
+    snapshot.translate(outputWidth, outputHeight);
+    snapshot.rotate(-Math.PI / 2);
+    snapshot.drawImage(frame.canvas, alphaX, alphaY, alphaWidth, alphaHeight, 0, 0, outputHeight, outputWidth);
+    snapshot.restore();
+  } else {
+    const packedWidth = width * (horizontal ? 2 : 1);
+    const packedHeight = height * (horizontal ? 1 : 2);
+    snapshot.drawImage(video, 0, 0, packedWidth, packedHeight, 0, 0, snapshot.canvas.width, snapshot.canvas.height);
+  }
+  const alpha = snapshot.getImageData(rotated || alphaX ? outputWidth : 0, alphaY ? outputHeight : 0, outputWidth, outputHeight).data;
   const picture = snapshot.getImageData(pictureX ? outputWidth : 0, pictureY ? outputHeight : 0, outputWidth, outputHeight);
   // ImageData uses straight color. Divide out the alpha that was applied before encoding.
   for (let i = 0; i < alpha.length; i += 4) {

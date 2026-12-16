@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import cv2
@@ -12,7 +13,8 @@ from fastapi.testclient import TestClient
 from egt_gda_sync.app.errors import AppError
 from egt_gda_sync.app.server import create_app
 from egt_gda_sync.assets import movie_maker
-from egt_gda_sync.assets.movie_maker import encode_movie, movie_frame, movie_path
+from egt_gda_sync.assets.movie_maker import default_mask_width, encode_movie, encoder_of, movie_frame, movie_path
+from egt_gda_sync.assets.movies import describe_movie, packed_planes
 from egt_gda_sync.workspace import library as library_module
 from egt_gda_sync.workspace.library import Library
 from tests.conftest import session_headers
@@ -90,14 +92,23 @@ def test_the_options_suggest_an_id_a_path_and_valpha_for_frames_with_alpha(clien
     options = client.get("/api/asset-report/movie", params={"asset": sequence(client, "ANIM_SPARK")["id"]}).json()
     assert options["id"] == "ANIM_SPARK_MOVIE" and options["path"] == "m/fx/Spark-rgba.mov"
     assert options["descriptors"] == ["RssMoviesData.json"] and options["movieFormat"] == "valpha"
-    assert options["formats"] == ["valpha", "valpha-top", "halpha", "halpha-left", "opaque"]
+    # A rotated mask keeps its aspect ratio at the picture's height: 4 × 4 / 6, rounded to an even width.
+    assert options["formats"] == ["valpha", "valpha-top", "halpha", "halpha-left", "halpha-rotated-2", "opaque"]
     assert (options["frameTime"], options["fps"], options["loopCount"], options["frames"]) == (40, 25.0, 0, 6)
     assert options["loopTo"] == 2
-    assert options["crf"] == 23 and options["crfValues"] == list(range(52))
-    assert options["gopSize"] == 250 and options["maxGopSize"] == 2_147_483_647
+    assert options["encoder"] == "h264" and options["maxGopSize"] == 2_147_483_647
+    assert [(item["id"], item["extensions"], item["quality"], item["minQuality"], item["maxQuality"], item["defaultQuality"],
+             item["gopSize"]) for item in options["encoders"]] == [
+        ("h264", [".mov", ".mp4"], "crf", 0, 51, 23, 250), ("hevc", [".mov", ".mp4"], "crf", 0, 51, 28, 250),
+        ("mpeg2", [".mpg"], "q:v", 1, 31, 2, 25), ("mpeg4", [".mp4", ".mov", ".avi"], "q:v", 1, 31, 2, 250)]
     assert options["ffmpeg"]["sizes"] == {
-        "valpha": "6x8", "valpha-top": "6x8", "halpha": "12x4", "halpha-left": "12x4", "opaque": "6x4",
+        "valpha": "6x8", "valpha-top": "6x8", "halpha": "12x4", "halpha-left": "12x4", "halpha-rotated-2": "8x4", "opaque": "6x4",
     }
+    mpeg2 = [argument for group in options["ffmpeg"]["arguments"]["mpeg2"][".mpg"] for argument in group]
+    assert " ".join(mpeg2[mpeg2.index("-c:v"):]) == ("-c:v mpeg2video -bf 0 -maxrate 16M -bufsize 8M -force_fps -q:v {quality} "
+                                                      "-pix_fmt yuv420p -g {gopSize} -f mpeg {output}")
+    avi = [argument for group in options["ffmpeg"]["arguments"]["mpeg4"][".avi"] for argument in group]
+    assert "-movflags" not in avi and avi[-3:] == ["-f", "avi", "{output}"]
 
 
 def test_the_command_preview_uses_padded_crop_dimensions(client):
@@ -131,7 +142,7 @@ def test_making_a_movie_encodes_the_frames_and_declares_it_under_a_new_id(client
     assert (client.game / "RssImagesSeqData.json").read_text() == sequences
     declared = next(item for item in client.get("/api/asset-report").json()["assets"] if item["id"] == result["asset"])
     assert declared["type"] == "movie" and declared["category"] == "available" and declared["requiredBy"][0]["id"] == "ANIM_SPARK_MOVIE"
-    assert result["movie"] == {"width": 6, "height": 4, "frames": 6, "fps": 25.0, "movieFormat": "valpha", "padded": False}
+    assert result["movie"] == {"width": 6, "height": 4, "frames": 6, "fps": 25.0, "movieFormat": "valpha", "encoder": "h264", "padded": False}
     legacy_preview = client.get("/api/rss-sync/movie-frame", params={"file": str(movie), "stacked": "true"})
     assert legacy_preview.status_code == 200 and legacy_preview.headers["content-type"] == "image/png"
     assert result["library"]["activity"][0]["message"] == "Made movie ANIM_SPARK_MOVIE (m/fx/Spark-rgba.mov) from ANIM_SPARK, declared in RssMoviesData.json"
@@ -284,8 +295,13 @@ def test_a_custom_fractional_rate_and_packed_layout_reach_the_file_and_preview(c
     assert pixels[:, 3, 3].min() > 200 and pixels[:, 0, 3].max() < 50
 
 
-@pytest.mark.parametrize(("crf", "gop_size"), [(None, None), (0, 0), (18, 3), (51, 2_147_483_647)])
-def test_the_selected_crf_and_gop_size_reach_ffmpeg(client, monkeypatch, crf, gop_size):
+@pytest.mark.parametrize(("encoder", "path", "quality", "gop_size", "expected"), [
+    (None, "m/spark.mov", None, None, ("-crf", "23", "250")), ("h264", "m/spark.mp4", 0, 0, ("-crf", "0", "0")),
+    # libx265 refuses a picture smaller than 8 pixels: the HEVC movie is scaled up.
+    ("h264", "m/spark.mov", 51, 2_147_483_647, ("-crf", "51", "2147483647")), ("hevc", "m/spark.mov", 18, 3, ("-crf", "18", "3")),
+    ("mpeg2", "m/spark.mpg", None, None, ("-q:v", "2", "25")), ("mpeg4", "m/spark.avi", 31, 1, ("-q:v", "31", "1")),
+])
+def test_the_selected_encoder_quality_and_gop_size_reach_ffmpeg(client, monkeypatch, encoder, path, quality, gop_size, expected):
     actual = movie_maker.ffmpeg_arguments
     command = []
 
@@ -296,22 +312,25 @@ def test_the_selected_crf_and_gop_size_reach_ffmpeg(client, monkeypatch, crf, go
 
     monkeypatch.setattr(movie_maker, "ffmpeg_arguments", record)
     request = {
-        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/spark.mov",
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": path,
         "descriptor": "RssMoviesData.json", "movieFormat": "opaque",
     }
-    if crf is not None:
-        request["crf"] = crf
-    if gop_size is not None:
-        request["gopSize"] = gop_size
+    for field, value in (("encoder", encoder), ("quality", quality), ("gopSize", gop_size)):
+        if value is not None:
+            request[field] = value
+    if encoder == "hevc":
+        request.update(width=24, height=16)
     response = client.post("/api/asset-report/movie", json=request)
     assert response.status_code == 200, response.text
-    assert command[command.index("-crf") + 1] == str(23 if crf is None else crf)
-    assert command[command.index("-g") + 1] == str(250 if gop_size is None else gop_size)
-    assert (client.game / "m/spark.mov").is_file()
+    option, value, gop = expected
+    assert command[command.index(option) + 1] == value and command[command.index("-g") + 1] == gop
+    assert response.json()["movie"]["encoder"] == (encoder or "h264")
+    assert (client.game / path).is_file()
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("crf", -1), ("crf", 52), ("crf", 18.5), ("crf", "18"), ("crf", True),
+    ("quality", -1), ("quality", 64), ("quality", 18.5), ("quality", "18"), ("quality", True),
+    ("encoder", "vp9"), ("encoder", 2), ("movieFormat", "halpha-rotated-0"), ("movieFormat", "halpha-rotated"),
     ("gopSize", -1), ("gopSize", 2_147_483_648), ("gopSize", 18.5), ("gopSize", "18"), ("gopSize", True),
 ])
 def test_invalid_encoder_parameters_are_rejected_before_creating_a_movie(client, field, value):
@@ -321,6 +340,23 @@ def test_invalid_encoder_parameters_are_rejected_before_creating_a_movie(client,
     })
     assert response.status_code == 400 and response.json()["error"].startswith(f"body/{field}:"), response.text
     assert not (client.game / "m").exists()
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    ({"quality": 52}, "H.264's crf must be an integer from 0 to 51"),
+    ({"encoder": "mpeg2", "path": "m/spark.mpg", "quality": 0}, "MPEG-2's q:v must be an integer from 1 to 31"),
+    ({"encoder": "mpeg2"}, "The movie's path is a .mpg file in the game folder, which MPEG-2 makes"),
+    ({"path": "m/spark.mpg"}, "The movie's path is a .mov or .mp4 file in the game folder, which H.264 makes"),
+    ({"movieFormat": "halpha-rotated-3"}, "A rotated mask's width must be an even number from 2 to 8192"),
+])
+def test_a_quality_path_or_mask_the_encoder_cannot_use_makes_no_movie(client, change, message):
+    before = (client.game / "RssMoviesData.json").read_text()
+    response = client.post("/api/asset-report/movie", json={
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/spark.mov",
+        "descriptor": "RssMoviesData.json", "movieFormat": "valpha", **change,
+    })
+    assert response.status_code == 400 and message in response.json()["error"], response.text
+    assert not (client.game / "m").exists() and (client.game / "RssMoviesData.json").read_text() == before
 
 
 @pytest.mark.parametrize("fps", [0, -12, "29.97", True])
@@ -346,7 +382,7 @@ def test_an_odd_size_is_padded_with_transparent_pixels(tmp_path):
     path = tmp_path / "f.png"
     path.write_bytes(cv2.imencode(".png", np.full((3, 5, 4), 255, np.uint8))[1].tobytes())
     facts = encode_movie([(path, None), (path, None)], 100, "opaque", tmp_path / "out.mp4")
-    assert facts == {"width": 6, "height": 4, "frames": 2, "fps": 10.0, "movieFormat": "opaque", "padded": True}
+    assert facts == {"width": 6, "height": 4, "frames": 2, "fps": 10.0, "movieFormat": "opaque", "encoder": "h264", "padded": True}
     # The partial file was moved into place.
     assert {item.name for item in tmp_path.iterdir()} == {"f.png", "out.mp4"}
 
@@ -415,12 +451,14 @@ def test_recreating_a_movie_replaces_only_its_file(client, own_frames):
     spark = sequence(client, "ANIM_SPARK")["id"]
     options = client.get("/api/asset-report/movie-file", params={"asset": asset}).json()
     assert options["source"] == spark and options["sources"][0]["asset"] == spark
-    assert options["formats"] == ["valpha", "opaque"] and options["fps"] == 25 and options["ffmpeg"]["sizes"]["valpha"] == "6x8"
+    assert options["formats"] == ["valpha", "valpha-top", "halpha", "halpha-left", "halpha-rotated-2", "opaque"]
+    assert options["fps"] == 25 and options["ffmpeg"]["sizes"]["valpha"] == "6x8" and options["path"] == "m/fx/Spark-rgba.mov"
+    assert options["declared"] is True and options["encoder"] == "h264" and len(options["encoders"]) == 4
     source = asset if own_frames else spark
     options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": source}).json()
     assert options["ffmpeg"]["sizes"]["valpha"] == "6x8"
 
-    body = {"asset": asset, "source": source, "movieFormat": "valpha", "fps": 12.5, "crf": 5}
+    body = {"asset": asset, "source": source, "movieFormat": "valpha", "fps": 12.5, "quality": 5}
     response = client.post("/api/asset-report/movie-file", json=body)
     assert response.status_code == 200, response.text
     result = response.json()
@@ -455,12 +493,14 @@ def test_recreating_can_scale_the_picture(client, own_frames, movie_format, enco
     assert response.status_code == 200, response.text
     assert movie_size(movie) == encoded
 
-def test_a_movie_cannot_rearrange_its_packed_alpha_or_use_frames_that_do_not_fit(client):
-    asset, movie = made_movie(client)
+def test_an_opaque_movie_cannot_pack_its_own_frames_nor_use_frames_that_do_not_fit(client):
+    asset, movie = made_movie(client, "opaque")
     before = movie.read_bytes()
     spark = sequence(client, "ANIM_SPARK")["id"]
-    body = {"asset": asset, "source": spark, "movieFormat": "halpha", "fps": 25}
-    assert "declared as valpha" in client.post("/api/asset-report/movie-file", json=body).json()["error"]
+    options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": asset}).json()
+    assert options["formats"] == ["opaque"]
+    body = {"asset": asset, "source": asset, "movieFormat": "halpha", "fps": 25}
+    assert "has no alpha to pack" in client.post("/api/asset-report/movie-file", json=body).json()["error"]
     odd = {**body, "source": sequence(client, "ANIM_ODD")["id"], "movieFormat": "valpha"}
     assert "one size" in client.post("/api/asset-report/movie-file", json=odd).json()["error"]
     assert client.post("/api/asset-report/movie-file", json={**body, "asset": spark}).status_code == 400
@@ -483,9 +523,9 @@ def test_recreating_can_remove_alpha_and_restore_the_original_movie_and_descript
     originals = {path: path.read_bytes() for path in (movie, primary, secondary)}
     source = asset if own_frames else sequence(client, "ANIM_SPARK")["id"]
     options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": source}).json()
-    assert options["currentFormat"] == movie_format and options["formats"] == [movie_format, "opaque"]
+    assert options["currentFormat"] == movie_format and movie_format in options["formats"] and options["formats"][-1] == "opaque"
     assert options["ffmpeg"]["sizes"]["opaque"] == "6x4"
-    response = client.post("/api/asset-report/movie-file", json={"asset": asset, "source": source, "movieFormat": "opaque", "fps": 25, "crf": 0})
+    response = client.post("/api/asset-report/movie-file", json={"asset": asset, "source": source, "movieFormat": "opaque", "fps": 25, "quality": 0})
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["asset"] == asset and result["movie"]["movieFormat"] == "opaque"
@@ -575,3 +615,180 @@ def test_a_movie_gets_an_entry_for_each_resolution_and_language_of_its_sequence_
     again = client.post("/api/asset-report/movie", json={
         "asset": english["id"], "id": "ANIM_DONE_MOVIE", "path": "m/Completed/en/Other.mov", "descriptor": "RssMoviesData.json", "movieFormat": "valpha"})
     assert again.status_code == 409
+
+
+def gradient_frames(folder: Path, count: int, size=(32, 16)) -> list[tuple[Path, None]]:
+    """Opaque RGBA PNGs whose colors change from frame to frame."""
+    frames = []
+    for index in range(count):
+        image = np.zeros((size[1], size[0], 4), np.uint8)
+        image[..., 0] = np.linspace(0, 255, size[0], dtype=np.uint8)[None, :]
+        image[..., 1] = index * 40
+        image[..., 3] = 255
+        path = folder / f"f{index}.png"
+        path.write_bytes(cv2.imencode(".png", image)[1].tobytes())
+        frames.append((path, None))
+    return frames
+
+
+@pytest.mark.parametrize(("encoder", "name"), [("h264", "out.mp4"), ("hevc", "out.mov"), ("mpeg2", "out.mpg"),
+                                               ("mpeg4", "out.avi"), ("mpeg4", "out.mov")])
+def test_each_encoder_makes_a_movie_of_its_codec_that_keeps_every_frame(tmp_path, encoder, name):
+    facts = encode_movie(gradient_frames(tmp_path, 5), 40, "opaque", tmp_path / name, encoder=encoder)
+    assert (facts["encoder"], facts["frames"], facts["fps"]) == (encoder, 5, 25.0)
+    described = describe_movie(str(tmp_path / name))["movie"]
+    assert (described["width"], described["height"], described["frames"]) == (32, 16, 5)
+    assert encoder_of(described["codec"], Path(name).suffix) == encoder
+
+
+@pytest.mark.parametrize(("frame_time", "fps"), [(70, 14.286), (42, 23.976), (40, 25.0), (1000, 1.0)])
+def test_mpeg2_is_encoded_at_the_nearest_rate_it_stores_and_keeps_every_frame(tmp_path, frame_time, fps):
+    # 1000 / 70 is 25 × 4 / 7, which MPEG-2 stores; 1000 / 42 is not, and 24000 / 1001 is the nearest that is.
+    facts = encode_movie(gradient_frames(tmp_path, 7), frame_time, "opaque", tmp_path / "out.mpg", encoder="mpeg2")
+    assert (facts["fps"], facts["frames"]) == (fps, 7)
+    described = describe_movie(str(tmp_path / "out.mpg"))["movie"]
+    assert described["frames"] == 7 and described["fps"] == pytest.approx(fps, rel=0.01)
+
+
+def rotated_test_image(width=32, height=20) -> np.ndarray:
+    """An opaque picture with a mask that differs along each side, so a mask turned the wrong way does not match."""
+    y, x = np.mgrid[0:height, 0:width]
+    image = np.zeros((height, width, 4), np.uint8)
+    image[..., 0], image[..., 1], image[..., 2] = 200, 120, 40
+    image[..., 3] = np.clip(x * 7 + y * 2, 0, 255)
+    return image
+
+
+def test_a_rotated_mask_is_packed_as_ffmpeg_turns_and_scales_it():
+    width, height = 32, 20
+    mask_width = default_mask_width(width, height)
+    assert mask_width == 12 and default_mask_width(1280, 800) == 500
+    image = rotated_test_image(width, height)
+    ours = np.frombuffer(movie_frame(image, f"halpha-rotated-{mask_width}", width, height), np.uint8).reshape(height, width + mask_width, 3)
+    # The games' MPEG movies were made from a valpha one with this filter.
+    script = (f"[0:v]split=2[rgb][a];[rgb]crop=iw:ih/2:0:0[color];[a]crop=iw:ih/2:0:ih/2,format=gray,transpose=clock,"
+              f"scale={mask_width}:{height}:flags=lanczos,format=rgb24[alpha];[color][alpha]hstack=inputs=2")
+    result = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                             "-s", f"{width}x{height * 2}", "-i", "pipe:0", "-filter_complex", script, "-f", "rawvideo",
+                             "-pix_fmt", "rgb24", "pipe:1"],
+                            input=movie_frame(image, "valpha", width, height), capture_output=True, check=True)
+    theirs = np.frombuffer(result.stdout, np.uint8).reshape(height, width + mask_width, 3)
+    assert np.array_equal(ours[:, :width], theirs[:, :width])
+    assert np.abs(ours[:, width:].astype(int) - theirs[:, width:]).mean() < 4
+
+
+def test_a_rotated_mask_is_turned_back_to_the_pictures_size():
+    width, height = 32, 20
+    image = rotated_test_image(width, height)
+    frame = np.frombuffer(movie_frame(image, "halpha-rotated-12", width, height), np.uint8).reshape(height, width + 12, 3)
+    picture, mask = packed_planes(frame, "halpha-rotated-12")
+    assert picture.shape == (height, width, 3) and mask.shape == (height, width, 3)
+    assert np.abs(mask[..., 0].astype(int) - image[..., 3]).mean() < 6
+    assert packed_planes(frame, "halpha-rotated-44")[0].size == 0
+
+
+def test_a_rotated_alpha_movie_reaches_the_file_and_preview(client):
+    response = client.post("/api/asset-report/movie", json={
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mpg",
+        "descriptor": "RssMoviesData.json", "movieFormat": "halpha-rotated-10", "encoder": "mpeg2", "width": 24, "height": 16})
+    assert response.status_code == 200, response.text
+    assert response.json()["entry"]["movieFormat"] == "halpha-rotated-10"
+    movie = client.game / "m/fx/Spark-rgba.mpg"
+    assert movie_size(movie) == (34, 16)
+    preview = client.get("/api/rss-sync/movie-frame", params={"file": str(movie), "alphaFormat": "halpha-rotated-10"})
+    assert preview.status_code == 200 and preview.headers["content-type"] == "image/png"
+    pixels = cv2.imdecode(np.frombuffer(preview.content, np.uint8), cv2.IMREAD_UNCHANGED)
+    # The middle frame's red column is the fourth of six: x 12 to 15 of 24.
+    assert pixels.shape == (16, 24, 4) and pixels[:, 14, 3].min() > 150 and pixels[:, 2, 3].max() < 50
+    assert client.get("/api/rss-sync/movie-frame", params={"file": str(movie), "alphaFormat": "halpha-rotated-0"}).status_code == 400
+
+
+def test_an_mpeg_movie_is_listed_with_its_frames_and_recreated_in_its_file_only_as_mpeg2(client):
+    response = client.post("/api/asset-report/movie", json={
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/spark.mpg",
+        "descriptor": "RssMoviesData.json", "movieFormat": "valpha", "encoder": "mpeg2"})
+    assert response.status_code == 200, response.text
+    asset = response.json()["asset"]
+    row = next(item for item in client.get("/api/asset-report").json()["assets"] if item["id"] == asset)
+    assert row["type"] == "movie" and row["movie"]["frames"] == 6 and row["movie"]["codec"] == "mpg2"
+    options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": asset}).json()
+    assert options["encoder"] == "mpeg2" and options["path"] == "m/spark.mpg"
+    body = {"asset": asset, "source": asset, "movieFormat": "valpha", "fps": 25}
+    refused = client.post("/api/asset-report/movie-file", json={**body, "encoder": "h264"})
+    assert refused.status_code == 400 and "a .mov or .mp4 file in the game folder, which H.264 makes" in refused.json()["error"]
+    recreated = client.post("/api/asset-report/movie-file", json={**body, "encoder": "mpeg2", "quality": 4})
+    assert recreated.status_code == 200, recreated.text
+    assert describe_movie(str(client.game / "m/spark.mpg"))["movie"]["frames"] == 6
+
+
+def test_a_movie_browsers_do_not_play_is_served_from_an_h264_copy(client, tmp_path):
+    for path, encoder in (("m/spark.mpg", "mpeg2"), ("m/spark.mov", "h264")):
+        response = client.post("/api/asset-report/movie", json={
+            "asset": sequence(client, "ANIM_SPARK")["id"], "id": f"ANIM_SPARK_{encoder.upper()}", "path": path,
+            "descriptor": "RssMoviesData.json", "movieFormat": "valpha", "encoder": encoder})
+        assert response.status_code == 200, response.text
+    served = client.get("/api/rss-sync/preview", params={"file": str(client.game / "m/spark.mpg")})
+    assert served.status_code == 200 and served.headers["content-type"] == "video/mp4"
+    copy = tmp_path / "served.mp4"
+    copy.write_bytes(served.content)
+    facts = describe_movie(str(copy))["movie"]
+    assert (facts["codec"], facts["width"], facts["height"], facts["frames"]) == ("h264", 6, 8, 6)
+    assert len(list((client.game.parent.parent / "app" / "movie-copies").glob("*.mp4"))) == 1
+    # A second request is served from the same copy; a movie that browsers play is served as it is.
+    assert client.get("/api/rss-sync/preview", params={"file": str(client.game / "m/spark.mpg")}).content == served.content
+    plain = client.get("/api/rss-sync/preview", params={"file": str(client.game / "m/spark.mov")})
+    assert plain.content == (client.game / "m/spark.mov").read_bytes()
+
+
+
+def test_recreating_can_rearrange_the_packed_alpha_and_declare_the_new_layout(client):
+    asset, movie = made_movie(client)
+    response = client.post("/api/asset-report/movie-file", json={"asset": asset, "source": asset, "movieFormat": "halpha", "fps": 25})
+    assert response.status_code == 200, response.text
+    assert movie_size(movie) == (12, 4)
+    assert json.loads((client.game / "RssMoviesData.json").read_text())["movies"] == [
+        {"id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mov", "movieFormat": "halpha"}]
+    preview = client.get("/api/rss-sync/movie-frame", params={"file": str(movie), "alphaFormat": "halpha"})
+    pixels = cv2.imdecode(np.frombuffer(preview.content, np.uint8), cv2.IMREAD_UNCHANGED)
+    assert pixels[:, 3, 3].min() > 200 and pixels[:, 0, 3].max() < 50
+
+
+def test_recreating_into_a_new_file_moves_the_rss_keys_and_restoring_removes_it(client):
+    asset, movie = made_movie(client)
+    before, descriptor = movie.read_bytes(), (client.game / "RssMoviesData.json").read_bytes()
+    response = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": asset, "movieFormat": "halpha-rotated-2", "fps": 25, "encoder": "mpeg2",
+        "path": "m/fx/Spark-rgba.mpg"})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    made = client.game / "m/fx/Spark-rgba.mpg"
+    # The new file is made beside the movie, which stays, and the movie's RSS keys name it.
+    assert movie.read_bytes() == before and movie_size(made) == (8, 4) and result["path"] == "m/fx/Spark-rgba.mpg"
+    assert json.loads((client.game / "RssMoviesData.json").read_text())["movies"] == [
+        {"id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mpg", "movieFormat": "halpha-rotated-2"}]
+    row = next(item for item in client.get("/api/asset-report").json()["assets"] if item["id"] == result["asset"])
+    assert row["resource"].endswith("Spark-rgba.mpg") and row["requiredBy"][0]["id"] == "ANIM_SPARK_MOVIE"
+    preview = client.get("/api/rss-sync/movie-frame", params={"file": str(made), "alphaFormat": "halpha-rotated-2"})
+    assert preview.status_code == 200
+    # Making it again at a path that exists is refused.
+    again = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": asset, "movieFormat": "valpha", "fps": 25, "path": "m/fx/Spark-rgba.mpg", "encoder": "mpeg2"})
+    assert again.status_code == 409 and "exists already" in again.json()["error"]
+    backup = Path(result["library"]["backupPath"])
+    operation = next(path for path in backup.glob("*.json") if "Made movie m/fx/Spark-rgba.mpg" in json.loads(path.read_text())["message"])
+    assert client.post("/api/backups/restore", json={"id": operation.stem}).status_code == 200
+    assert not made.exists() and movie.read_bytes() == before and (client.game / "RssMoviesData.json").read_bytes() == descriptor
+
+
+def test_a_new_file_can_leave_the_rss_keys_with_the_movie(client):
+    asset, movie = made_movie(client)
+    descriptor = (client.game / "RssMoviesData.json").read_bytes()
+    spark = sequence(client, "ANIM_SPARK")["id"]
+    response = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": spark, "movieFormat": "opaque", "fps": 25, "path": "m/copy/spark.avi", "encoder": "mpeg4",
+        "moveKeys": False})
+    assert response.status_code == 200, response.text
+    assert (client.game / "m/copy/spark.avi").is_file() and (client.game / "RssMoviesData.json").read_bytes() == descriptor
+    refused = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": spark, "movieFormat": "opaque", "fps": 25, "path": "../outside.avi", "encoder": "mpeg4"})
+    assert refused.status_code == 400 and not (client.game.parent / "outside.avi").exists()

@@ -14,6 +14,7 @@ import re
 import shutil
 import stat
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -32,15 +33,17 @@ from egt_gda_sync.app.errors import AppError, error_message
 from egt_gda_sync.app.folders import HOME_VARIABLE, WORKING_PATH, default_data_folder, working_folder
 from egt_gda_sync.workspace.asset_report import AssetReports, inventory
 from egt_gda_sync.assets.fonts import FONT_EXTENSIONS, describe_font
-from egt_gda_sync.assets.movies import MOVIE_EXTENSIONS, PACKED_ALPHA_LAYOUTS, PackedAlphaFormat, describe_movie, movie_thumbnail
-from egt_gda_sync.assets.movie_maker import (DEFAULT_CRF, DEFAULT_GOP_SIZE, FORMATS as MOVIE_FORMATS, MAX_CRF, MAX_GOP_SIZE,
-                                            MAX_SIZE as MAX_MOVIE_SIZE, MIN_CRF, encode_movie, encoded_frame_size, ffmpeg_arguments, inspect_frames,
-                                            movie_match, movie_path, padded_size, reencode_movie)
+from egt_gda_sync.assets.movies import (MOVIE_EXTENSIONS, PACKED_ALPHA_LAYOUTS, PackedAlphaFormat, describe_movie, is_packed_alpha,
+                                        movie_thumbnail, rotated_mask_width)
+from egt_gda_sync.assets.movie_maker import (DEFAULT_ENCODER, ENCODERS, MAX_GOP_SIZE, MAX_SIZE as MAX_MOVIE_SIZE, MOVIE_CONTAINERS,
+                                            browser_copy, encode_movie, encoded_frame_size, encoder_for, encoder_of, encoder_options,
+                                            ffmpeg_templates, inspect_frames, is_movie_format, movie_formats, movie_match, movie_path,
+                                            padded_size, reencode_movie)
 from egt_gda_sync.images.png import PNG_SIGNATURE
 from egt_gda_sync.workspace import backups
 from egt_gda_sync.sync.rss_declare import KINDS, asset_files, asset_kinds, asset_name, build_entry, descriptor_targets, entry_paths, kind_options, used_values
 from egt_gda_sync.sync.rss_edit import (add_declaration, declaration_keys, parse as parse_json_source, remove_declarations,
-                                       remove_movie_format, set_movie_format, set_view_positions, walk)
+                                       remove_movie_format, set_movie_format, set_movie_path, set_view_positions, walk)
 from egt_gda_sync.sync import rss_refactor
 from egt_gda_sync.sync.rss_jobs import SyncJobs
 from egt_gda_sync.images.image_cache import CACHE_FILE
@@ -59,6 +62,8 @@ MAX_PREVIEW_BYTES = 64 * 1024 * 1024
 # The decoded DDS textures and movie thumbnails kept in memory, the least recently used dropped first: a game's texture
 # PNGs, which the browser game loads all at once, are up to about 12 MB each.
 PREVIEW_CACHE_BYTES = 256 * 1024 * 1024
+# The folder of the data folder where the H.264 copies of the movies that browsers do not play are kept.
+MOVIE_COPIES = "movie-copies"
 HISTORY_LIMIT = 100
 IMAGE_PREVIEWS = {
     "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml", "bmp": "image/bmp",
@@ -396,6 +401,8 @@ class Library:
         self._previews_lock = threading.Lock()
         self.reports = SyncJobs(os.path.join(self.home, "sync-reports"))
         self.asset_reports = AssetReports(os.path.join(self.home, "asset-reports"))
+        # The file each movie version is served from: itself, or its copy that browsers play.
+        self._browser_movies: dict[tuple[str, int, int], str] = {}
         self.image_metadata = MetadataLibrary(self.home, self._operation)
 
     @property
@@ -1067,8 +1074,8 @@ class Library:
     def movie_options(self, asset: str) -> dict:
         """How an image sequence can be made into a movie: a new id named like the game's movies (the sequence's with
         _MOVIE), a path in the game's m folder, the descriptors that can hold a Movie entry, the format its frames suggest
-        (valpha when they have alpha), the frames' width and height, the sequence's timing, and the FFmpeg command
-        template and packed frame sizes."""
+        (valpha when they have alpha), the frames' width and height, the sequence's timing, the encoders, and the FFmpeg
+        command templates and packed frame sizes."""
         row, game, documents, frames = self._sequence_asset(asset)
         sequence = row["sequence"]
         declaration = next((use for use in row["requiredBy"] if use["type"] == "ImageSequence"), None)
@@ -1090,25 +1097,23 @@ class Library:
             raise AppError(f"The frames cannot be read: {error_message(error)}", 400) from error
         size = {"width": width, "height": height, "maxSize": MAX_MOVIE_SIZE}
         width, height = padded_size(width, height)
+        formats = movie_formats(width, height)
         frame_time = sequence["frameTime"]
         return {"id": candidate, "variants": variants, **size,
-                "keys": sorted([[key, resolution, language] for key, resolution, language in keys], key=lambda item: [part or "" for part in item]), "path": movie_path(frames[0][0], game, asset_name(row), movie_format),
+                "keys": sorted([[key, resolution, language] for key, resolution, language in keys], key=lambda item: [part or "" for part in item]),
+                "path": movie_path(frames[0][0], game, asset_name(row), movie_format, ENCODERS[DEFAULT_ENCODER].extension),
                 "descriptors": [path.relative_to(game).as_posix() for path in descriptor_targets(documents, KINDS["Movie"], game)],
-                "formats": list(MOVIE_FORMATS), "movieFormat": movie_format, "sequenceId": sequence["id"],
+                "formats": formats, "movieFormat": movie_format, "sequenceId": sequence["id"],
                 "frameTime": frame_time, "fps": round(1000 / frame_time, 3) if frame_time > 0 else 0,
-                "loopCount": sequence["loopCount"], "loopTo": sequence.get("loopTo"), "frames": len(frames), "crf": DEFAULT_CRF,
+                "loopCount": sequence["loopCount"], "loopTo": sequence.get("loopTo"), "frames": len(frames),
                 "language": source.language if source else None, "resolution": source.resolution if source else None,
-                "crfValues": list(range(MIN_CRF, MAX_CRF + 1)),
-                "gopSize": DEFAULT_GOP_SIZE, "maxGopSize": MAX_GOP_SIZE,
-                "ffmpeg": {
-                    "arguments": ffmpeg_arguments("{size}", "{rate}", "{container}", "{output}",
-                                                  crf="{crf}", gop_size="{gopSize}"),
-                    "sizes": {item: encoded_frame_size(width, height, item) for item in MOVIE_FORMATS},
-                }}
+                "encoders": encoder_options(), "encoder": DEFAULT_ENCODER, "maxGopSize": MAX_GOP_SIZE,
+                "ffmpeg": {"arguments": ffmpeg_templates(), "sizes": {item: encoded_frame_size(width, height, item) for item in formats}}}
 
     def create_movie(self, asset: str, movie_id: str, path: str, descriptor: str, movie_format: str,
-                     fps: float | None = None, crf: int = DEFAULT_CRF, gop_size: int = DEFAULT_GOP_SIZE,
-                     overwrite: bool = False, declare: bool = True, size: tuple[int, int] | None = None) -> dict:
+                     fps: float | None = None, encoder: str = DEFAULT_ENCODER, quality: int | None = None,
+                     gop_size: int | None = None, overwrite: bool = False, declare: bool = True,
+                     size: tuple[int, int] | None = None) -> dict:
         """Encode an image sequence of the newest asset report as a new movie file of the game folder (path, relative to
         it, which must not exist unless overwrite replaces the file there, whose previous version is saved in the
         backups), and, unless declare is False, declare it in a descriptor that holds Movie entries, under a new id, so a
@@ -1127,9 +1132,14 @@ class Library:
                 variants = self._movie_variants(row, game, documents, frames)
                 if self._key_taken(self._resource_keys(documents), movie_id, variants):
                     raise AppError(f"{movie_id} is the id of another resource of the game with the same resolution and language", 409)
+            try:
+                chosen = encoder_for(encoder)
+            except ValueError as error:
+                raise AppError(error_message(error), 400) from error
+            kinds = " or ".join(chosen.containers)
             relative_path = path.strip().replace("\\", "/")
-            if not relative_path or relative_path.startswith("/") or Path(relative_path).suffix.lower() not in (".mov", ".mp4"):
-                raise AppError("The movie's path is a .mov or .mp4 file in the game folder", 400)
+            if not relative_path or relative_path.startswith("/") or Path(relative_path).suffix.lower() not in chosen.containers:
+                raise AppError(f"The movie's path is a {kinds} file in the game folder, which {chosen.name} makes", 400)
             targets = {item.relative_to(game).as_posix(): item for item in descriptor_targets(documents, KINDS["Movie"], game)}
             if declare and descriptor not in targets:
                 raise AppError(f"{descriptor} is not a descriptor of the game that holds movies", 400)
@@ -1137,7 +1147,7 @@ class Library:
             game_relative = os.path.relpath(game, resources)
             movie = safe_path(resources, os.path.join(game_relative, *relative_path.split("/")), create_parents=False)
             if not contained(str(game), movie):
-                raise AppError("The movie's path is a .mov or .mp4 file in the game folder", 400)
+                raise AppError(f"The movie's path is a {kinds} file in the game folder, which {chosen.name} makes", 400)
             replacing = os.path.lexists(movie)
             if replacing and not (overwrite and os.path.isfile(movie) and not os.path.islink(movie)):
                 raise AppError(f"{relative_path} exists already", 409)
@@ -1187,8 +1197,8 @@ class Library:
             # A file being replaced stays until the new one is complete and the old one is in the backups.
             encoded = Path(movie).with_name(f".egt-gda-sync-{uuid.uuid4()}{Path(movie).suffix}") if replacing else Path(movie)
             try:
-                facts = encode_movie(frames, row["sequence"]["frameTime"], movie_format, encoded,
-                                     fps=fps, crf=crf, gop_size=gop_size, size=size)
+                facts = encode_movie(frames, row["sequence"]["frameTime"], movie_format, encoded, fps=fps, encoder=encoder,
+                                     quality=quality, gop_size=gop_size, size=size)
             except (OSError, ValueError) as error:
                 _remove_empty_folders(movie_parent, existing_parent)
                 raise AppError(f"The movie could not be made: {error_message(error)}", 400) from error
@@ -1249,8 +1259,8 @@ class Library:
         workspace_id, entry = self._active_workspace()
         settings = self._comparison(workspace_id, entry)[1]
         row, rows = self._report_asset(workspace_id, asset)
-        if row["type"] != "movie" or Path(row["resourcePath"]).suffix.lower() not in (".mov", ".mp4"):
-            raise AppError("Only a .mov or .mp4 movie can be recreated", 400)
+        if row["type"] != "movie" or Path(row["resourcePath"]).suffix.lower() not in MOVIE_CONTAINERS:
+            raise AppError(f"Only a {', '.join(MOVIE_CONTAINERS)} movie can be recreated", 400)
         resources = os.path.realpath(settings["resources_dir"])
         if not contained(resources, row["resourcePath"]):
             raise AppError("Only a movie in the resources folder can be recreated", 400)
@@ -1269,8 +1279,8 @@ class Library:
         formats = {item.movieFormat or "opaque" for item in entries}
         if len(formats) > 1:
             raise AppError(f"The movie is declared in different formats: {', '.join(sorted(formats))}", 409)
-        if formats - set(MOVIE_FORMATS):
-            raise AppError(f"A movie of the format {formats.pop()} cannot be made", 400)
+        if unknown := [item for item in formats if not is_movie_format(item)]:
+            raise AppError(f"A movie of the format {unknown[0]} cannot be made", 400)
         ids = {item.id for item in entries}
         ranked = []
         for item in rows:
@@ -1287,8 +1297,10 @@ class Library:
     def recreate_movie_options(self, asset: str, source: str | None = None) -> dict:
         """How a movie's file can be recreated: the options of movie_options without an id or a descriptor, from the
         source, an image sequence or the movie itself (its own asset id). Without a source, from the sequence the movie
-        was likely made of, or else itself. Packed movies can also be made opaque. width and height are the source's
-        picture, without a packed alpha mask."""
+        was likely made of, or else itself. A sequence makes any format; the movie's own frames any packed layout when
+        they have one, or else only opaque. width and height are the source's picture, without a packed alpha mask. Every
+        encoder is offered, the one of the movie's codec chosen: one that does not write the movie's file type makes a
+        new file."""
         row, movie, declared, sources, declarations = self._movie_asset(asset)
         entries = [item for items in declarations.values() for item in items]
         if source is None:
@@ -1298,15 +1310,14 @@ class Library:
             raise AppError(f"The movie cannot be read: {described['movieError']}", 400)
         facts = described["movie"]
         if source == asset:
-            size = "{}x{}".format(*padded_size(facts["width"], facts["height"]))
             movie_format = declared or "opaque"
-            formats, sizes = [movie_format], {item: size for item in MOVIE_FORMATS}
             picture = facts["width"], facts["height"]
-            if declared in PACKED_ALPHA_LAYOUTS:
+            if (mask_width := rotated_mask_width(declared)) is not None:
+                picture = max(1, facts["width"] - mask_width), facts["height"]
+            elif declared in PACKED_ALPHA_LAYOUTS:
                 axis, _ = PACKED_ALPHA_LAYOUTS[declared]
                 picture = facts["width"] // 2 if axis == 1 else facts["width"], facts["height"] // 2 if axis == 0 else facts["height"]
-                sizes["opaque"] = "{}x{}".format(*padded_size(*picture))
-            frames, sequence = facts["frames"], None
+            frames, sequence, packed_source = facts["frames"], None, is_packed_alpha(declared)
         else:
             sequence_row, _game, _documents, files = self._sequence_asset(source)
             sequence = sequence_row["sequence"]
@@ -1314,107 +1325,153 @@ class Library:
                 suggested, width, height = inspect_frames(files)
             except (OSError, ValueError) as error:
                 raise AppError(f"The frames cannot be read: {error_message(error)}", 400) from error
-            picture = width, height
-            width, height = padded_size(width, height)
-            movie_format = declared or suggested
-            formats = [declared] if declared else list(MOVIE_FORMATS)
-            sizes = {item: encoded_frame_size(width, height, item) for item in MOVIE_FORMATS}
-            frames = len(files)
-        if declared in PACKED_ALPHA_LAYOUTS:
-            formats.append("opaque")
+            picture, movie_format = (width, height), declared or suggested
+            frames, packed_source = len(files), True
+        width, height = padded_size(*picture)
+        formats = movie_formats(width, height) if packed_source else ["opaque"]
+        # A declared rotated mask's width is offered instead of the default one.
+        if rotated_mask_width(declared) is not None:
+            formats = [declared if rotated_mask_width(item) is not None else item for item in formats]
+        sizes = {item: encoded_frame_size(width, height, item) for item in formats}
         frame_time = sequence["frameTime"] if sequence else 0
-        return {"path": _portable(row["resource"]), "sources": sources, "source": source, "current": facts,
+        return {"path": _portable(os.path.relpath(movie, self._asset_game(self._comparison(*self._active_workspace())[1]).resolve())),
+                "resource": _portable(row["resource"]), "sources": sources, "source": source, "current": facts,
                 "width": picture[0], "height": picture[1], "maxSize": MAX_MOVIE_SIZE,
-                "currentFormat": declared or "opaque",
+                "currentFormat": declared or "opaque", "declared": bool(entries),
                 "languages": sorted({item.language for item in entries}, key=lambda value: value or ""),
                 "resolutions": sorted({item.resolution for item in entries}, key=lambda value: value or ""),
                 "formats": formats, "movieFormat": movie_format, "sequenceId": sequence["id"] if sequence else None,
                 "frameTime": frame_time, "fps": facts["fps"], "sourceFps": round(1000 / frame_time, 3) if frame_time > 0 else facts["fps"],
                 "loopCount": sequence["loopCount"] if sequence else 1, "loopTo": sequence.get("loopTo") if sequence else None,
-                "frames": frames, "crf": DEFAULT_CRF, "crfValues": list(range(MIN_CRF, MAX_CRF + 1)),
-                "gopSize": DEFAULT_GOP_SIZE, "maxGopSize": MAX_GOP_SIZE,
-                "ffmpeg": {"arguments": ffmpeg_arguments("{size}", "{rate}", "{container}", "{output}", crf="{crf}", gop_size="{gopSize}"),
-                           "sizes": sizes}}
+                "frames": frames, "encoders": encoder_options(), "encoder": encoder_of(facts.get("codec"), movie.suffix),
+                "maxGopSize": MAX_GOP_SIZE, "ffmpeg": {"arguments": ffmpeg_templates(), "sizes": sizes}}
 
-    def recreate_movie(self, asset: str, source: str, movie_format: str, fps: float, crf: int = DEFAULT_CRF,
-                       gop_size: int = DEFAULT_GOP_SIZE, size: tuple[int, int] | None = None) -> dict:
-        """Encode a movie's file again, from an image sequence or its own frames (source is its own asset id), and replace
-        it, its picture scaled to size, (width, height), when given. Removing packed alpha also updates its declarations.
-        Back up every replaced file."""
+    def recreate_movie(self, asset: str, source: str, movie_format: str, fps: float, encoder: str = DEFAULT_ENCODER,
+                       quality: int | None = None, gop_size: int | None = None, size: tuple[int, int] | None = None,
+                       path: str | None = None, move_keys: bool = True) -> dict:
+        """Encode a movie again, from an image sequence or its own frames (source is its own asset id), in a format, its
+        picture scaled to size, (width, height), when given: into its own file, replaced, or into a new file at path,
+        relative to the game folder, which must not exist, the movie's file staying. Its declarations follow the file
+        (unless move_keys is False for a new file): they name the new file and declare the format. Back up every replaced
+        file; a new file is recorded as created, so restoring the backup removes it."""
         def operation() -> dict:
             self.require_folders("destination")
             workspace_id, entry = self._active_workspace()
             row, movie, declared, _sources, declarations = self._movie_asset(asset)
-            removing_alpha = declared in PACKED_ALPHA_LAYOUTS and movie_format == "opaque"
-            if declared and movie_format != declared and not removing_alpha:
-                raise AppError(f"The movie is declared as {declared}, so it cannot be recreated as {movie_format}", 400)
-            if source == asset and movie_format != (declared or "opaque") and not removing_alpha:
-                raise AppError("A movie recreated from its own frames cannot add or rearrange packed alpha", 400)
+            try:
+                chosen = encoder_for(encoder)
+            except ValueError as error:
+                raise AppError(error_message(error), 400) from error
+            settings = self._comparison(workspace_id, entry)[1]
+            resources = os.path.realpath(settings["resources_dir"])
+            game = self._asset_game(settings).resolve()
+            movie = movie.resolve()
+            current = _portable(os.path.relpath(movie, game))
+            relative_path = (path if path is not None else current).strip().replace("\\", "/")
+            kinds = " or ".join(chosen.containers)
+            if not relative_path or relative_path.startswith("/") or Path(relative_path).suffix.lower() not in chosen.containers:
+                raise AppError(f"The movie's path is a {kinds} file in the game folder, which {chosen.name} makes", 400)
+            target = Path(safe_path(resources, os.path.join(os.path.relpath(game, resources), *relative_path.split("/")),
+                                    create_parents=False))
+            if not contained(str(game), str(target)):
+                raise AppError(f"The movie's path is a {kinds} file in the game folder, which {chosen.name} makes", 400)
+            new_file = target.resolve() != movie
+            if new_file and os.path.lexists(target):
+                raise AppError(f"{relative_path} exists already. Choose another path.", 409)
+            current_format = declared or "opaque"
+            if source == asset and movie_format != "opaque" and not is_packed_alpha(declared):
+                raise AppError("A movie recreated from its own frames has no alpha to pack: make it from an image sequence with alpha", 400)
             sequence_row, frames = None, []
             if source != asset:
                 sequence_row, _game, _documents, frames = self._sequence_asset(source)
-            settings = self._comparison(workspace_id, entry)[1]
-            resources = os.path.realpath(settings["resources_dir"])
-            relative = os.path.relpath(movie, resources)
             previous = file_hash(str(movie))
+            # The declarations follow the file: they get its format and, for a new file, its path.
+            keys_follow = not new_file or move_keys
             descriptor_changes = {}
-            if removing_alpha:
-                game = self._asset_game(settings)
-                for descriptor, entries in declarations.items():
-                    path = safe_path(resources, os.path.relpath(descriptor, resources))
-                    data = Path(path).read_bytes()
-                    try:
-                        text = remove_movie_format(descriptor, data.decode("utf-8-sig"), game, movie, declared, len(entries))
-                    except ValueError as error:
-                        raise AppError(error_message(error), 409) from error
-                    bom = b"\xef\xbb\xbf" if data.startswith(b"\xef\xbb\xbf") else b""
-                    descriptor_changes[path] = (data, bom + text.encode("utf-8"))
-            encoded = movie.with_name(f".egt-gda-sync-{uuid.uuid4()}{movie.suffix}")
+            for descriptor, entries in declarations.items() if keys_follow else ():
+                descriptor_path = safe_path(resources, os.path.relpath(descriptor, resources))
+                data = Path(descriptor_path).read_bytes()
+                text = data.decode("utf-8-sig")
+                try:
+                    if movie_format == "opaque" and is_packed_alpha(declared):
+                        text = remove_movie_format(descriptor, text, game, movie, declared, len(entries))
+                    elif movie_format != current_format:
+                        text = set_movie_format(descriptor, text, game, movie, movie_format)[0]
+                    if new_file:
+                        text = set_movie_path(descriptor, text, game, movie, relative_path)[0]
+                except ValueError as error:
+                    raise AppError(error_message(error), 409) from error
+                bom = b"\xef\xbb\xbf" if data.startswith(b"\xef\xbb\xbf") else b""
+                if bom + text.encode("utf-8") != data:
+                    descriptor_changes[descriptor_path] = (data, bom + text.encode("utf-8"))
+            target_parent = str(target.parent)
+            existing_parent = target_parent
+            while not os.path.isdir(existing_parent):
+                existing_parent = os.path.dirname(existing_parent)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            encoded = target.with_name(f".egt-gda-sync-{uuid.uuid4()}{target.suffix}")
             label = "its own frames" if sequence_row is None else sequence_row["sequence"]["id"] or os.path.basename(sequence_row["resource"])
-            message = f"Recreated movie {_portable(row['resource'])} from {label}"
-            if removing_alpha:
-                message += " without alpha"
+            if not new_file:
+                message = f"Recreated movie {current} from {label}"
+            elif sequence_row is None:
+                message = f"Made movie {relative_path} from {current}'s own frames"
+            else:
+                message = f"Made movie {relative_path} from {label} in place of {current}"
+            if movie_format != current_format:
+                message += " without alpha" if movie_format == "opaque" else f" as {movie_format}"
+            if new_file and keys_follow and declarations:
+                message += ", moving its RSS keys to it"
             folder = None
             updated = []
             try:
                 try:
                     if sequence_row is None:
-                        picture_layout = cast(PackedAlphaFormat, declared) if removing_alpha else None
-                        facts = reencode_movie(movie, movie_format, encoded, fps=fps, crf=crf, gop_size=gop_size,
-                                               picture_layout=picture_layout, size=size)
+                        facts = reencode_movie(movie, movie_format, encoded, fps=fps, encoder=encoder, quality=quality,
+                                               gop_size=gop_size, source_layout=declared or None, size=size)
                     else:
                         facts = encode_movie(frames, sequence_row["sequence"]["frameTime"], movie_format, encoded,
-                                             fps=fps, crf=crf, gop_size=gop_size, size=size)
+                                             fps=fps, encoder=encoder, quality=quality, gop_size=gop_size, size=size)
                 except (OSError, ValueError) as error:
                     raise AppError(f"The movie could not be made: {error_message(error)}", 400) from error
                 if not movie.is_file() or file_hash(str(movie)) != previous:
                     raise AppError(f"{movie.name} changed while the movie was made. Try again.", 409)
+                if new_file and os.path.lexists(target):
+                    raise AppError(f"{relative_path} exists already. Choose another path.", 409)
                 folder = backups.new_operation(self.backup_path)
-                for path in [str(movie), *descriptor_changes]:
-                    backup = os.path.join(folder, os.path.relpath(path, resources))
+                for saved in [*([] if new_file else [str(movie)]), *descriptor_changes]:
+                    backup = os.path.join(folder, os.path.relpath(saved, resources))
                     os.makedirs(os.path.dirname(backup), exist_ok=True)
-                    _copy_exclusive(path, backup)
+                    _copy_exclusive(saved, backup)
                 shutil.copymode(movie, encoded)
-                for path, (data, replacement) in descriptor_changes.items():
-                    if Path(path).read_bytes() != data:
-                        raise AppError(f"{Path(path).name} changed while the movie was made. Try again.", 409)
-                    _write_file(path, replacement)
-                    updated.append(path)
+                for descriptor_path, (data, replacement) in descriptor_changes.items():
+                    if Path(descriptor_path).read_bytes() != data:
+                        raise AppError(f"{Path(descriptor_path).name} changed while the movie was made. Try again.", 409)
+                    _write_file(descriptor_path, replacement)
+                    updated.append(descriptor_path)
+                os.replace(encoded, target)
+                target_relative = _portable(os.path.relpath(target, resources))
                 backups.write_manifest(folder, action="edit", message=message, root=resources,
-                                       workspace={"id": workspace_id, "name": entry.get("name", workspace_id)})
-                os.replace(encoded, movie)
+                                       workspace={"id": workspace_id, "name": entry.get("name", workspace_id)},
+                                       created=[{"path": target_relative, "sha256": file_hash(str(target))}] if new_file else [])
             except BaseException:
                 encoded.unlink(missing_ok=True)
-                for path in reversed(updated):
-                    _write_file(path, descriptor_changes[path][0])
+                if new_file:
+                    target.unlink(missing_ok=True)
+                    _remove_empty_folders(target_parent, existing_parent)
+                for descriptor_path in reversed(updated):
+                    _write_file(descriptor_path, descriptor_changes[descriptor_path][0])
                 if folder:
                     shutil.rmtree(folder, ignore_errors=True)
                     Path(f"{folder}.json").unlink(missing_ok=True)
                 raise
-            changed = [_portable(relative), *(_portable(os.path.relpath(path, resources)) for path in descriptor_changes)]
-            self._record("edit", message, changed, os.path.getsize(movie))
-            self._write_asset_report()
-            return {"library": self.scan(), "asset": asset, "movie": facts}
+            changed = [target_relative, *(_portable(os.path.relpath(changed_path, resources)) for changed_path in descriptor_changes)]
+            self._record("edit", message, changed, os.path.getsize(target))
+            rows = self._write_asset_report()["assets"]
+            made = asset
+            if new_file:
+                found = next((item for item in rows if os.path.realpath(item.get("resourcePath") or "") == os.path.realpath(target)), None)
+                made = found["id"] if found else None
+            return {"library": self.scan(), "asset": made, "path": relative_path, "movie": facts}
 
         return self._exclusive(operation)
 
@@ -2623,15 +2680,25 @@ class Library:
             self._previews_bytes = 0
 
     def movie_file(self, file: str) -> tuple[str, str]:
-        """A movie inside the active workspace's resources and GDA folders, to stream as it is, and the type the browser
-        plays it as."""
+        """A movie inside the active workspace's resources and GDA folders, to stream, and the type the browser plays it
+        as: the file itself, or an H.264 copy of a movie whose codec browsers do not play, such as an MPEG-2 .mpg, made
+        on the first request for each version of the file."""
         path = self._resource_path(file)
         extension = os.path.splitext(path)[1][1:].lower()
         if extension not in MOVIE_EXTENSIONS:
             raise AppError("No preview for this file", 415)
         if not os.path.isfile(path):
             raise AppError("File not found", 404)
-        return path, MOVIE_EXTENSIONS[extension]
+        info = os.stat(path)
+        key = (path, info.st_mtime_ns, info.st_size)
+        if (served := self._browser_movies.get(key)) is None or not os.path.isfile(served):
+            codec = describe_movie(path).get("movie", {}).get("codec")
+            try:
+                served = str(browser_copy(Path(path), codec, Path(self.home) / MOVIE_COPIES))
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                raise AppError(f"The browser cannot play this movie: {error_message(error)}", 415) from error
+            self._browser_movies[key] = served
+        return served, MOVIE_EXTENSIONS[extension] if served == path else "video/mp4"
 
     def movie_thumbnail(self, file: str, alpha_format: PackedAlphaFormat | None = None) -> tuple[bytes, str]:
         """The frame in the middle of a movie, cached by file, time, size and alpha layout."""

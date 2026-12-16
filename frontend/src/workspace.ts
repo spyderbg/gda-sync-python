@@ -1,7 +1,7 @@
 // Application state shared by the layout and the views, and the actions that talk to the backend.
 import { computed, reactive, ref, watch } from 'vue';
 import { commonAction, plural, resourceAction, splitPath, viewSaves, type GdaCandidate } from './format';
-import type { AppSettings, ChangePlan, MoveFolderList, MoveRequest, RenameKeyRequest, Asset, AssetSection, AssetUse, DeclarationKind, DeclarationOptions, LibraryResponse, MovieFormat, MovieOptions, RecreateMovieOptions, RestoreResult, RssFileDetails, RssResource, RssSyncHistory, RssSyncStatus, Session, SyncResult, View, ViewLayout, WorkspaceConfig } from './types';
+import type { AppSettings, ChangePlan, MoveFolderList, MoveRequest, RenameKeyRequest, Asset, AssetSection, AssetUse, DeclarationKind, DeclarationOptions, LibraryResponse, MovieEncoder, MovieFormat, MovieOptions, RecreateMovieOptions, RestoreResult, RssFileDetails, RssResource, RssSyncHistory, RssSyncStatus, Session, SyncResult, View, ViewLayout, WorkspaceConfig } from './types';
 
 const INVALID_SESSION = 'Invalid session. Reload the application.';
 const RSS_POLL_MS = 1000;
@@ -345,15 +345,22 @@ export function recreateMovieOptions(asset: string, source?: string) {
   return getJSON<RecreateMovieOptions>(`/api/asset-report/movie-file?asset=${encodeURIComponent(asset)}${query}`);
 }
 
-/** Encode a movie's file again, keeping its path and RSS keys. */
+/** Encode a movie again: into its own file, keeping its path and RSS keys, or into a new file at path, whose details
+ * then open, the RSS keys moving to it unless moveKeys is false. */
 export async function recreateMovie(body: {
-  asset: string; source: string; movieFormat: MovieFormat; fps: number; crf: number; gopSize: number; width?: number; height?: number;
+  asset: string; source: string; movieFormat: MovieFormat; encoder: MovieEncoder; fps: number; quality: number; gopSize: number;
+  width?: number; height?: number; path?: string; moveKeys?: boolean;
 }, path: string) {
   busy.value = 'movie';
   try {
-    const result = await api<{ library: LibraryResponse }>('asset-report/movie-file', 'POST', body);
+    const result = await api<{ library: LibraryResponse; asset: string | null }>('asset-report/movie-file', 'POST', body);
     applyLibrary(result.library);
-    notify(`Recreated ${path}.`);
+    if (body.path === undefined) {
+      notify(`Recreated ${path}.`);
+    } else {
+      if (result.asset) ui.inspecting = result.asset;
+      notify(`Made ${body.path}.${body.moveKeys === false ? ` ${path} keeps its RSS keys.` : ''}`);
+    }
     return true;
   } catch (e) {
     notify((e as Error).message, true);
@@ -364,7 +371,8 @@ export async function recreateMovie(body: {
 /** Encode an image sequence as a movie file of the game and declare it under a new RSS key, then show the movie. A movie
  * plays once unless its Anim element sets loopCount, so the message says when the sequence loops otherwise. */
 export async function createMovie(body: {
-  asset: string; id: string; path: string; descriptor: string; movieFormat: MovieFormat; fps?: number; crf: number; gopSize: number;
+  asset: string; id: string; path: string; descriptor: string; movieFormat: MovieFormat; encoder: MovieEncoder; fps?: number;
+  quality: number; gopSize: number;
   width?: number; height?: number;
   overwrite?: boolean; declare?: boolean;
 }, sequence: { id: string | null; loopCount: number }) {

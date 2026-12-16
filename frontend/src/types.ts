@@ -136,10 +136,17 @@ export interface DeclarationKindOptions {
   ids: string[]; id: string | null;
   values: Record<string, { default: DeclarationValue | null; used: number; values: [DeclarationValue, number][] }>;
 }
-/** How an image sequence can be made into a movie (LibraryService.movie_options): a new RSS key and a path for it, the
- * descriptors that can declare it, its suggested format, and the sequence's timing. */
 /** The resolution and language of an ImageSequence entry, which a Movie entry made of its frames copies. */
 export interface MovieVariant { resolution?: string; language?: string }
+/** An FFmpeg encoder that the movie maker offers (egt_gda_sync/assets/movie_maker.py ENCODERS): the file extensions it
+ * writes, the first the default, its quality option (a CRF, or an MPEG q:v quantizer; lower is better) with its range and
+ * default, and its default keyframe interval. */
+export interface MovieEncoderOption {
+  id: MovieEncoder; name: string; extensions: string[]; quality: 'crf' | 'q:v';
+  minQuality: number; maxQuality: number; defaultQuality: number; gopSize: number;
+}
+/** How an image sequence can be made into a movie (LibraryService.movie_options): a new RSS key and a path for it, the
+ * descriptors that can declare it, its suggested format, the sequence's timing, and the encoders. */
 export interface MovieOptions {
   /** One for each ImageSequence entry of the sequence's id with its frames: the movie gets a Movie entry for each. */
   variants: MovieVariant[]; id: string;
@@ -149,19 +156,28 @@ export interface MovieOptions {
   language: string | null; resolution: string | null;
   /** The source's picture, without a packed alpha mask, and the largest width or height it can be scaled to. */
   width: number; height: number; maxSize: number;
-  crf: number; crfValues: number[]; gopSize: number; maxGopSize: number;
-  ffmpeg: { arguments: string[][]; sizes: Record<MovieFormat, string> };
+  encoders: MovieEncoderOption[]; encoder: MovieEncoder; maxGopSize: number;
+  /** The FFmpeg command of each encoder and extension, with {size}, {rate}, {quality}, {gopSize} and {output} to fill
+   * in, and the packed frame size of each format of formats. */
+  ffmpeg: { arguments: Record<MovieEncoder, Record<string, string[][]>>; sizes: Partial<Record<MovieFormat, string>> };
 }
 /** An image sequence that a movie can be recreated from, and whether the movie was likely made of it. */
 export interface MovieSource { asset: string; name: string; resource: string; frames: number; match: boolean }
-/** How a movie's file can be recreated (LibraryService.recreate_movie_options): the sequences it can be made from, the
- * chosen source (the movie's own asset id for its own frames), the movie as it is now, and the source's frame rate. */
+/** How a movie can be recreated (LibraryService.recreate_movie_options): the sequences it can be made from, the chosen
+ * source (the movie's own asset id for its own frames), the movie as it is now, and the source's frame rate. Every
+ * encoder is offered: one that does not write the movie's file type makes a new file. */
 export interface RecreateMovieOptions extends Omit<MovieOptions, 'id' | 'keys' | 'descriptors' | 'language' | 'resolution' | 'variants'> {
   sources: MovieSource[]; source: string; current: MovieFacts; currentFormat: MovieFormat; sourceFps: number;
+  /** path is the movie's, relative to the game folder; resource relative to the resources folder; declared whether any
+   * Movie entry names it. */
+  resource: string; declared: boolean;
   languages: (string | null)[]; resolutions: (string | null)[];
 }
-export type MovieAlphaFormat = 'valpha' | 'valpha-top' | 'halpha' | 'halpha-left';
+/** A packed alpha layout: the mask as large as the picture beside it, or turned a quarter clockwise and scaled to a width
+ * and the picture's height, to its right. */
+export type MovieAlphaFormat = 'valpha' | 'valpha-top' | 'halpha' | 'halpha-left' | `halpha-rotated-${number}`;
 export type MovieFormat = MovieAlphaFormat | 'opaque';
+export type MovieEncoder = 'h264' | 'hevc' | 'mpeg2' | 'mpeg4';
 /** How an asset that no descriptor declares can be declared: the paths its entry names, and the kinds that can, the
  * usual one first. */
 export interface DeclarationOptions {

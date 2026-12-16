@@ -67,7 +67,7 @@ const isText = computed(() => readable.value && !sequence.value && !props.row.di
 const isAudio = computed(() => fileType(extensionOf(baseName(props.row.resourcePath))) === 'audio');
 const isMovie = computed(() => props.row.type === 'movie');
 const canRecreateMovie = computed(() => isMovie.value && readable.value && !!props.row.movie && props.row.scope !== 'outside'
-  && ['mov', 'mp4'].includes(extensionOf(baseName(props.row.resourcePath)).toLowerCase().replace(/^\./, '')));
+  && ['mov', 'mp4', 'mpg', 'avi'].includes(extensionOf(baseName(props.row.resourcePath)).toLowerCase().replace(/^\./, '')));
 const alphaFormat = computed(() => movieAlphaFormat(props.row.requiredBy));
 const frames = computed(() => (sequence.value ? assetFrames(sequence.value) : []));
 // The Font entries that declare characters of a font, and the one whose characters the preview draws.

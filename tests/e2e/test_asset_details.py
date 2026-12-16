@@ -4,8 +4,10 @@ import json
 import re
 import shlex
 import shutil
+import subprocess
 
 import cv2
+import numpy as np
 import pytest
 from playwright.sync_api import expect
 
@@ -172,7 +174,7 @@ def test_make_movie_uses_the_entered_frame_rate_and_alpha_layout(new_context, de
     expect(live).to_contain_text('-f rawvideo -pix_fmt rgb24 -s 4x4')
     expect(live).to_contain_text('-framerate 1000/40 -i pipe:0')
     expect(crf).to_have_value('23')
-    quality = dialog.locator('#movie-crf-quality')
+    quality = dialog.locator('#movie-quality-note')
     expect(quality).to_have_text('Very good quality')
     expect(quality).to_have_css('text-transform', 'lowercase')
     expect(dialog.get_by_text('Quality guide', exact=True)).to_have_count(0)
@@ -208,7 +210,7 @@ def test_make_movie_uses_the_entered_frame_rate_and_alpha_layout(new_context, de
     format_menu = dialog.get_by_label('Format', exact=True)
     expect(format_menu.locator('option')).to_have_text([
         'valpha (alpha below)', 'valpha-top (alpha above)', 'halpha (alpha on the right)',
-        'halpha-left (alpha on the left)', 'Opaque (over black)',
+        'halpha-left (alpha on the left)', 'halpha-rotated (alpha turned, on the right)', 'Opaque (over black)',
     ])
     format_menu.select_option(alpha_layout)
     format_note = dialog.get_by_text('Native playback requires renderer support', exact=False)
@@ -245,7 +247,7 @@ def test_make_movie_uses_the_entered_frame_rate_and_alpha_layout(new_context, de
     with page.expect_request(lambda request: request.method == 'POST' and request.url.endswith('/api/asset-report/movie')) as sent:
         submit.click()
     submitted = sent.value.post_data_json
-    assert submitted['crf'] == 18 and submitted['gopSize'] == 30
+    assert (submitted['encoder'], submitted['quality'], submitted['gopSize']) == ('h264', 18, 30)
     expect(dialog).to_have_count(0)
     details = page.get_by_role('dialog', name=re.compile(r'-rgba\.mov$'))
     expect(details.get_by_role('row', name='Frame rate 29.97 frames per second')).to_be_visible()
@@ -449,7 +451,8 @@ def test_make_movie_of_a_movie_can_keep_or_remove_its_packed_alpha(new_context, 
     details.get_by_role('button', name='Make movie', exact=True).click()
     expect(dialog.get_by_label('Source', exact=True).locator('option:checked')).to_contain_text('SPIN (3 frames)')
     expect(dialog.get_by_label('RSS key')).to_have_count(0)
-    expect(dialog.get_by_label('Path', exact=True)).not_to_be_editable()
+    expect(dialog.get_by_label('Path', exact=True)).to_have_value('m/anim/spin-rgba.mov')
+    expect(dialog.get_by_role('button', name="Use the movie's path")).to_be_disabled()
     expect(dialog.get_by_label('Format', exact=True)).to_have_value('valpha')
     dialog.get_by_label('Source', exact=True).select_option(label="This movie's own frames")
     expect(dialog.get_by_text('loses some quality')).to_be_visible()
@@ -473,6 +476,203 @@ def test_make_movie_of_a_movie_can_keep_or_remove_its_packed_alpha(new_context, 
     expect(details.get_by_role('button', name='As encoded')).to_have_count(0)
     assert json.loads(descriptor.read_text())['movies'] == [
         {key: value for key, value in entry.items() if key != 'movieFormat'} for entry in json.loads(declared)['movies']]
+
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='making a movie needs FFmpeg')
+def test_make_movie_with_mpeg2_and_a_rotated_mask(new_context, details_backend):
+    backend, game = details_backend
+    descriptor = game / 'RssMoviesData.json'
+    descriptor.write_text('{"movies": []}')
+    page = new_context().new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(backend.url)
+    page.get_by_role('list', name='Workspaces').get_by_role('button', name='Example', exact=True).click()
+    page.get_by_role('button', name='Asset library', exact=True).click()
+    page.get_by_role('region', name='Workspace summary').get_by_role('button', name='Rescan', exact=True).click()
+    page.locator('.asset-card').filter(has_text='SPIN').locator('.asset-hit-target').click()
+    page.get_by_role('button', name='Make movie', exact=True).click()
+    dialog = page.get_by_role('dialog', name='Make a movie of SPIN')
+    encoder = dialog.get_by_label('Encoder', exact=True)
+    path = dialog.get_by_label('Path', exact=True)
+    gop = dialog.get_by_label('Keyframe interval', exact=True)
+    live = dialog.get_by_role('region', name='FFmpeg Command').locator('pre')
+    expect(encoder.locator('option')).to_have_text(['H.264 (.mov, .mp4)', 'H.265 / HEVC (.mov, .mp4)', 'MPEG-2 (.mpg)',
+                                                    'MPEG-4 Part 2 (.mp4, .mov, .avi)'])
+    expect(encoder).to_have_value('h264')
+    expect(path).to_have_value(re.compile(r'\.mov$'))
+    encoder.select_option('mpeg2')
+    # The encoder brings its file type, its quantizer with its default, and its keyframe interval.
+    expect(path).to_have_value(re.compile(r'/spin\.mpg$'))
+    quality = dialog.get_by_label('Quality (q:v)', exact=True)
+    expect(quality).to_have_value('2')
+    expect(dialog.locator('#movie-quality-note')).to_have_text('Nearly indistinguishable from the original')
+    expect(gop).to_have_value('25')
+    expect(live).to_contain_text('-c:v mpeg2video -bf 0 -maxrate 16M -bufsize 8M -force_fps')
+    expect(live).to_contain_text('-q:v 2 -pix_fmt yuv420p -g 25')
+    expect(live).to_contain_text('-f mpeg')
+    expect(live).not_to_contain_text('-movflags')
+    # 1000 / 40 is a rate MPEG-2 stores; 23.81 is not, and 24000 / 1001 is the nearest that is.
+    expect(dialog.locator('#movie-mpeg2-rate')).to_have_count(0)
+    dialog.get_by_label('Frames per second', exact=True).fill('23.81')
+    expect(dialog.locator('#movie-mpeg2-rate')).to_have_text('MPEG-2 stores 23.976 fps, the nearest rate it can, with every frame')
+    expect(dialog.locator('#movie-output-frame-time')).to_have_text('Output frame time 41.708 ms · output duration 0.125 s')
+    expect(live).to_contain_text('-framerate 24000/1001 -i pipe:0')
+    quality.select_option('8')
+    expect(dialog.locator('#movie-quality-note')).to_have_text('Visible compression')
+
+    dialog.get_by_label('Format', exact=True).select_option('halpha-rotated')
+    expect(path).to_have_value(re.compile(r'/spin-rgba\.mpg$'))
+    mask = dialog.get_by_label('Mask width', exact=True)
+    # The mask turned a quarter keeps its aspect ratio at the picture's height: 4 × 4 / 4.
+    expect(mask).to_have_value('4')
+    expect(live).to_contain_text('-s 8x4')
+    dialog.get_by_label('Width in pixels', exact=True).fill('32')
+    expect(dialog.get_by_label('Height in pixels', exact=True)).to_have_value('32')
+    expect(mask).to_have_value('32')
+    expect(live).to_contain_text('-s 64x32')
+    submit = dialog.get_by_role('button', name='Make movie', exact=True)
+    mask.fill('3')
+    expect(submit).to_be_disabled()
+    expect(dialog.locator('.movie-problems')).to_contain_text('Enter an even mask width from 2 to 8,192 pixels.')
+    mask.fill('16')
+    expect(live).to_contain_text('-s 48x32')
+    entry = json.loads(dialog.get_by_role('region', name='RssMoviesData.json · movies').locator('pre').text_content())
+    assert entry['movieFormat'] == 'halpha-rotated-16'
+    with page.expect_request(lambda request: request.method == 'POST' and request.url.endswith('/api/asset-report/movie')) as sent:
+        submit.click()
+    submitted = sent.value.post_data_json
+    assert {key: submitted[key] for key in ('encoder', 'quality', 'gopSize', 'movieFormat', 'fps', 'width', 'height')} == {
+        'encoder': 'mpeg2', 'quality': 8, 'gopSize': 25, 'movieFormat': 'halpha-rotated-16', 'fps': 23.81, 'width': 32, 'height': 32}
+    expect(dialog).to_have_count(0)
+    details = page.get_by_role('dialog', name=re.compile(r'-rgba\.mpg$'))
+    expect(details.get_by_role('row', name='Frame rate 23.976 frames per second')).to_be_visible()
+    expect(details.get_by_role('row', name='Frames 3')).to_be_visible()
+    expect(details.get_by_role('row', name='Frame size 48 × 32, 32 × 32 picture')).to_be_visible()
+    assert json.loads(descriptor.read_text())['movies'][0]['movieFormat'] == 'halpha-rotated-16'
+    # The browser plays an H.264 copy of the MPEG-2 movie, and composes its picture with the mask turned back.
+    canvas = details.get_by_role('img', name=re.compile(r'with its alpha$'))
+    details.locator('video').evaluate('video => video.play()')
+    expect(canvas).to_have_js_property('width', 32)
+    expect(canvas).to_have_js_property('height', 32)
+    poll(lambda: canvas.evaluate('''canvas => {
+        const [r, g, b, a] = canvas.getContext('2d').getImageData(16, 16, 1, 1).data;
+        return r > 200 && g < 60 && b < 60 && a > 200;
+    }'''), True)
+
+    details.get_by_role('button', name='Make movie', exact=True).click()
+    recreate = page.get_by_role('dialog', name=re.compile('^Recreate '))
+    # The movie's encoder and declared mask width are chosen.
+    expect(recreate.get_by_label('Encoder', exact=True)).to_have_value('mpeg2')
+    expect(recreate.get_by_label('Mask width', exact=True)).to_have_value('16')
+    recreate.get_by_role('button', name='Close dialog', exact=True).click()
+    assert errors == []
+
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='making a movie needs FFmpeg')
+def test_remake_a_movie_into_a_new_file_and_see_what_each_field_sets_in_the_command(new_context, details_backend):
+    backend, game = details_backend
+    descriptor = game / 'RssMoviesData.json'
+    descriptor.write_text('{"movies": []}')
+    page = new_context().new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(backend.url)
+    page.get_by_role('list', name='Workspaces').get_by_role('button', name='Example', exact=True).click()
+    page.get_by_role('button', name='Asset library', exact=True).click()
+    page.get_by_role('region', name='Workspace summary').get_by_role('button', name='Rescan', exact=True).click()
+    page.locator('.asset-card').filter(has_text='SPIN').locator('.asset-hit-target').click()
+    page.get_by_role('button', name='Make movie', exact=True).click()
+    creation = page.get_by_role('dialog', name='Make a movie of SPIN')
+    creation.get_by_label('Format', exact=True).select_option('valpha')
+    creation.get_by_role('button', name='Make movie', exact=True).click()
+    details = page.get_by_role('dialog', name=re.compile(r'-rgba\.mov$'))
+    expect(details.get_by_role('row', name='Frame rate 25 frames per second')).to_be_visible()
+    movie = game / 'm' / 'anim' / 'spin-rgba.mov'
+    before = movie.read_bytes()
+
+    details.get_by_role('button', name='Make movie', exact=True).click()
+    dialog = page.get_by_role('dialog', name=re.compile('^Recreate '))
+    dialog.get_by_label('Source', exact=True).select_option(label="This movie's own frames")
+    highlighted = dialog.locator('.movie-command-preview .movie-command-focus')
+    expect(highlighted).to_have_count(0)
+    encoder = dialog.get_by_label('Encoder', exact=True)
+    encoder.focus()
+    expect(highlighted).to_have_text(['-c:v libx264 -preset medium'])
+    # An encoder that does not write the movie's file type makes a new file beside it.
+    encoder.select_option('mpeg2')
+    expect(highlighted).to_have_text(['-c:v mpeg2video -bf 0 -maxrate 16M -bufsize 8M -force_fps'])
+    path = dialog.get_by_label('Path', exact=True)
+    relative = path.input_value()
+    assert relative.endswith('spin-rgba.mpg')
+    expect(dialog.locator('#movie-new-file')).to_have_text(f"A new file: {relative[:-4]}.mov stays")
+    move_keys = dialog.get_by_label('Move its RSS keys to the new file', exact=True)
+    expect(move_keys).to_be_checked()
+    path.focus()
+    expect(highlighted).to_have_text(['-f mpeg', relative])
+    dialog.get_by_label('Frames per second', exact=True).focus()
+    expect(highlighted).to_have_text(['-framerate 25'])
+    dialog.get_by_label('Quality (q:v)', exact=True).focus()
+    expect(highlighted).to_have_text(['-q:v 2'])
+    dialog.get_by_label('Keyframe interval', exact=True).focus()
+    expect(highlighted).to_have_text(['-g 25'])
+    dialog.get_by_label('Width in pixels', exact=True).focus()
+    expect(highlighted).to_have_text(['-s 4x8'])
+    dialog.get_by_label('Format', exact=True).select_option('halpha-rotated')
+    dialog.get_by_label('Mask width', exact=True).focus()
+    expect(highlighted).to_have_text(['-s 8x4'])
+    footer = page.locator('.movie-footer')
+    expect(footer).to_contain_text('The movie stays. Its RSS keys name the new file and declare halpha-rotated-4')
+    # The copied command is the text shown, highlighted or not.
+    command = dialog.locator('.movie-command-preview').text_content()
+    assert command.startswith('ffmpeg -hide_banner') and command.splitlines()[-1].strip() == relative
+    with page.expect_request(lambda request: request.method == 'POST' and request.url.endswith('/api/asset-report/movie-file')) as sent:
+        dialog.get_by_role('button', name='Make movie', exact=True).click()
+    submitted = sent.value.post_data_json
+    assert (submitted['path'], submitted['moveKeys'], submitted['encoder'], submitted['movieFormat']) == (
+        relative, True, 'mpeg2', 'halpha-rotated-4')
+    expect(dialog).to_have_count(0)
+    made = page.get_by_role('dialog', name=re.compile(r'-rgba\.mpg$'))
+    expect(made.get_by_role('row', name='Frame size 8 × 4, 4 × 4 picture')).to_be_visible()
+    expect(page.get_by_role('status')).to_contain_text(f'Made {relative}.')
+    assert movie.read_bytes() == before and (game / relative).is_file()
+    assert [(item['path'], item['movieFormat']) for item in json.loads(descriptor.read_text())['movies']] == [
+        (relative, 'halpha-rotated-4')]
+    assert errors == []
+
+def test_a_rotated_mask_is_composed_the_right_way_round(new_context, details_backend):
+    backend, game = details_backend
+    if not shutil.which('ffmpeg'):
+        pytest.skip('making the movie needs FFmpeg')
+    # A 32 × 16 picture opaque only in its top-left quarter, its mask turned and packed as the movie maker packs it, in
+    # VP9, which the browser plays as it is.
+    from egt_gda_sync.assets.movie_maker import movie_frame
+    image = np.zeros((16, 32, 4), np.uint8)
+    image[..., 1] = 255
+    image[:8, :16, 3] = 255
+    packed = movie_frame(image, 'halpha-rotated-8', 32, 16)
+    (game / 'm').mkdir()
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+                    '-s', '40x16', '-framerate', '10', '-i', 'pipe:0', '-c:v', 'libvpx-vp9', '-lossless', '1',
+                    '-pix_fmt', 'yuv420p', str(game / 'm' / 'turn.webm')], input=packed * 3, check=True)
+    (game / 'RssMoviesData.json').write_text(json.dumps({'movies': [
+        {'id': 'TURN', 'path': 'm/turn.webm', 'movieFormat': 'halpha-rotated-8'}]}))
+    page = new_context().new_page()
+    page.goto(backend.url)
+    page.get_by_role('list', name='Workspaces').get_by_role('button', name='Example', exact=True).click()
+    page.get_by_role('button', name='Asset library', exact=True).click()
+    page.get_by_role('region', name='Workspace summary').get_by_role('button', name='Rescan', exact=True).click()
+    page.locator('.asset-card').filter(has_text='TURN').locator('.asset-hit-target').click()
+    details = page.get_by_role('dialog', name='turn.webm')
+    expect(details.get_by_role('row', name='Frame size 40 × 16, 32 × 16 picture')).to_be_visible()
+    canvas = details.get_by_role('img', name=re.compile(r'with its alpha$'))
+    expect(canvas).to_have_js_property('width', 32)
+    # The alpha of the top-left, top-right, bottom-left and bottom-right quarters, once a frame is composed.
+    alphas = """canvas => [[4, 4], [27, 4], [4, 12], [27, 12]].map(([x, y]) =>
+        canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 127)"""
+    poll(lambda: canvas.evaluate(alphas), [True, False, False, False])
 
 
 def test_an_asset_that_no_descriptor_declares_is_declared_from_its_details(new_context, details_backend):

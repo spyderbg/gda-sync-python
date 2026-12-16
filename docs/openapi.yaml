@@ -4,7 +4,7 @@ info:
   description: The local HTTP API of EGT GDA Sync. It answers only requests to a loopback
     host; requests other than GET and HEAD need the session token that GET /api/session
     returns, in the X-GDA-Token header.
-  version: 2.1.5
+  version: 2.2.0
 components:
   schemas:
     AppSettingsBody:
@@ -571,31 +571,55 @@ components:
           title: Descriptor
         movieFormat:
           type: string
-          enum:
-          - valpha
-          - valpha-top
-          - halpha
-          - halpha-left
-          - opaque
+          pattern: ^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4}|opaque)$
           title: Movieformat
+        encoder:
+          type: string
+          pattern: ^(h264|hevc|mpeg2|mpeg4)$
+          title: Encoder
+          default: h264
         fps:
           anyOf:
           - type: number
             exclusiveMinimum: 0.0
           - type: 'null'
           title: Fps
-        crf:
-          type: integer
-          maximum: 51.0
-          minimum: 0.0
-          title: Crf
-          default: 23
+        quality:
+          anyOf:
+          - type: integer
+            maximum: 63.0
+            minimum: 0.0
+          - type: 'null'
+          title: Quality
         gopSize:
-          type: integer
-          maximum: 2147483647.0
-          minimum: 0.0
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            minimum: 0.0
+          - type: 'null'
           title: Gopsize
-          default: 250
+        overwrite:
+          type: boolean
+          title: Overwrite
+          default: false
+        declare:
+          type: boolean
+          title: Declare
+          default: true
+        width:
+          anyOf:
+          - type: integer
+            maximum: 8192.0
+            minimum: 1.0
+          - type: 'null'
+          title: Width
+        height:
+          anyOf:
+          - type: integer
+            maximum: 8192.0
+            minimum: 1.0
+          - type: 'null'
+          title: Height
       additionalProperties: false
       type: object
       required:
@@ -608,8 +632,14 @@ components:
       description: 'A movie made from an image sequence of the asset report: its new
         id, its path relative to the game folder, the
 
-        descriptor that declares it, relative to the game folder, its format, and
-        optional FPS, CRF, and GOP size overrides.'
+        descriptor that declares it, relative to the game folder, its format, its
+        encoder, optional FPS, quality (the
+
+        encoder''s CRF or q:v) and GOP size overrides, whether it replaces a file
+        already at its path, whether it is declared under the id (else only the file
+        is made),
+
+        and an optional width and height that its picture is scaled to, given together.'
     OpenDeclarationBody:
       properties:
         descriptor:
@@ -669,29 +699,55 @@ components:
           title: Source
         movieFormat:
           type: string
-          enum:
-          - valpha
-          - valpha-top
-          - halpha
-          - halpha-left
-          - opaque
+          pattern: ^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4}|opaque)$
           title: Movieformat
+        encoder:
+          type: string
+          pattern: ^(h264|hevc|mpeg2|mpeg4)$
+          title: Encoder
+          default: h264
         fps:
           type: number
           exclusiveMinimum: 0.0
           title: Fps
-        crf:
-          type: integer
-          maximum: 51.0
-          minimum: 0.0
-          title: Crf
-          default: 23
+        quality:
+          anyOf:
+          - type: integer
+            maximum: 63.0
+            minimum: 0.0
+          - type: 'null'
+          title: Quality
         gopSize:
-          type: integer
-          maximum: 2147483647.0
-          minimum: 0.0
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            minimum: 0.0
+          - type: 'null'
           title: Gopsize
-          default: 250
+        path:
+          anyOf:
+          - type: string
+            maxLength: 4096
+          - type: 'null'
+          title: Path
+        moveKeys:
+          type: boolean
+          title: Movekeys
+          default: true
+        width:
+          anyOf:
+          - type: integer
+            maximum: 8192.0
+            minimum: 1.0
+          - type: 'null'
+          title: Width
+        height:
+          anyOf:
+          - type: integer
+            maximum: 8192.0
+            minimum: 1.0
+          - type: 'null'
+          title: Height
       additionalProperties: false
       type: object
       required:
@@ -703,8 +759,16 @@ components:
       description: 'A movie of the asset report whose file is encoded again, keeping
         its path and RSS keys: the source, an image
 
-        sequence''s asset id or the movie''s own for its own frames, its format, and
-        the frame rate, CRF, and GOP size.'
+        sequence''s asset id or the movie''s own for its own frames, its format, its
+        encoder, the frame rate, quality, and GOP
+
+        size, a path, relative to the game folder, for a new file in its place, whose
+        RSS keys move to it unless moveKeys is
+
+        false, and an
+
+        optional width and height that its picture, without a packed alpha mask, is
+        scaled to, given together.'
     RemoveAssetBody:
       properties:
         asset:
@@ -1662,12 +1726,9 @@ paths:
         required: false
         schema:
           anyOf:
-          - enum:
-            - valpha
-            - valpha-top
-            - halpha
-            - halpha-left
-            type: string
+          - type: string
+            maxLength: 40
+            pattern: ^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4})$
           - type: 'null'
           title: Alphaformat
       responses:

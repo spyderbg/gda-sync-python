@@ -70,7 +70,7 @@ const TYPE_EXTENSIONS: [AssetType, string[]][] = [
   ['audio', ['wav', 'ogg', 'mp3', 'flac']],
   ['font', ['ttf', 'otf']],
   ['rtf', ['rtf']],
-  ['movie', ['mov', 'mp4', 'm4v', 'webm']],
+  ['movie', ['mov', 'mp4', 'm4v', 'webm', 'mpg', 'mpeg', 'avi']],
   // The GDA sync report compares a .json file only when it is a view.
   ['view', ['json']],
 ];
