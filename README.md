@@ -448,7 +448,7 @@ Both use this layout:
 <app-data>/
 ├── workspace.json          # Legacy settings / project EGT_GDA_SYNC_HOME overrides
 ├── activity.json
-├── dev.json                # Processes of a running scripts/dev.py session; always in the default data directory
+├── dev.json                # Processes of a running scripts/dev.py session (dev-frontend.json / dev-backend.json for one part); always in the default data directory
 ├── sync-reports/<workspace-id>-<unix-timestamp>.json
 ├── asset-reports/<workspace-id>-<unix-timestamp>.json
 ├── compare-cache.sqlite3   # The GDA sync's file hashes, image features and pair results; safe to delete
@@ -530,6 +530,17 @@ python scripts/dev.py stop
 ```
 
 `stop` waits for the backend and Vite to exit and warns when a port is still in use.
+
+Name a part after the action to start or stop only the frontend (Vite) or only the backend, for example in two terminals:
+
+```bash
+python scripts/dev.py start backend    # same as the PyCharm run configuration; options such as --no-open reach the backend
+python scripts/dev.py start frontend   # npm ci, then Vite
+python scripts/dev.py stop frontend    # also stops the frontend of a session started with plain start
+python scripts/dev.py stop             # stops every running part
+```
+
+On Linux and macOS, `scripts/start_backend.sh`, `scripts/start_frontend.sh`, `scripts/stop_backend.sh` and `scripts/stop_frontend.sh` run these commands with the project's `.venv` Python and set `PORT=3457`, `VITE_PORT=5174`, `EGT_GDA_SYNC_DEV=1` and `PYTHONUNBUFFERED=1` (`scripts/dev_env.sh`). These ports override `workspace.json`; edit `scripts/dev_env.sh` to change them.
 
 ### Debugging in PyCharm
 

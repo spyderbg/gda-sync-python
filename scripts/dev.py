@@ -8,6 +8,11 @@ the backend keeps running so it does not take the Vite dev server down with it. 
 with `python scripts/dev.py stop` (or Ctrl+C in its terminal).
 
 The action is start, to run a session, or stop, to end a session started by an earlier run.
+Name a part after the action, frontend or backend, to start or stop only that part:
+
+    python scripts/dev.py start            # Vite and the backend
+    python scripts/dev.py start backend    # the backend only, as the PyCharm run configuration does
+    python scripts/dev.py stop frontend    # Vite only, also when it was started together with the backend
 """
 
 import argparse
@@ -34,6 +39,10 @@ from egt_gda_sync.app.runtime import bind_local_socket, is_address_in_use  # noq
 
 FRONTEND = ROOT / "frontend"
 STATE_FILE = "dev.json"
+PARTS = ("frontend", "backend")
+PROCESS_NAMES = {"frontend": "vite", "backend": "backend"}
+# Every kind of session: both parts together, or one part on its own.
+SESSIONS = (PARTS, ("frontend",), ("backend",))
 STOP_TIMEOUT = 10.0
 _WINDOWS_QUERY_INFORMATION = 0x1000
 _WINDOWS_SYNCHRONIZE = 0x100000
@@ -61,28 +70,29 @@ def wait_for_dev_server(vite: subprocess.Popen, port: int, timeout: float = 60) 
         time.sleep(0.2)
 
 
-def _state_path(data_home: str) -> str:
-    return os.path.join(data_home, STATE_FILE)
+def _state_path(data_home: str, parts: tuple[str, ...] = PARTS) -> str:
+    """A session of both parts is recorded in dev.json, a session of one part in dev-<part>.json."""
+    return os.path.join(data_home, STATE_FILE if parts == PARTS else f"dev-{parts[0]}.json")
 
 
-def _write_state(data_home: str, state: dict) -> None:
+def _write_state(data_home: str, state: dict, parts: tuple[str, ...] = PARTS) -> None:
     # The app keeps its data in its working folder, so nothing else may have created the default folder.
     os.makedirs(data_home, exist_ok=True)
-    with open(_state_path(data_home), "w", encoding="utf-8") as handle:
+    with open(_state_path(data_home, parts), "w", encoding="utf-8") as handle:
         json.dump(state, handle, indent=2)
 
 
-def _read_state(data_home: str) -> dict:
+def _read_state(data_home: str, parts: tuple[str, ...] = PARTS) -> dict:
     try:
-        with open(_state_path(data_home), encoding="utf-8") as handle:
+        with open(_state_path(data_home, parts), encoding="utf-8") as handle:
             state = json.load(handle)
     except (OSError, ValueError):
         return {}
     return state if isinstance(state, dict) else {}
 
 
-def _clear_state(data_home: str) -> None:
-    Path(_state_path(data_home)).unlink(missing_ok=True)
+def _clear_state(data_home: str, parts: tuple[str, ...] = PARTS) -> None:
+    Path(_state_path(data_home, parts)).unlink(missing_ok=True)
 
 
 def _windows_handle(pid: int, access: int) -> ctypes.c_void_p | None:
@@ -193,9 +203,11 @@ def _configured_port(data_home: str, key: str) -> int | None:
         return None
 
 
-def _warn_about_ports(data_home: str, state: dict) -> None:
+def _warn_about_ports(data_home: str, state: dict, parts: tuple[str, ...] = PARTS) -> None:
     """Warn about a port that stays in use after stopping, so the next start is not held up by it."""
-    for label, key in (("backend", "port"), ("development UI", "vite_port")):
+    for part, label, key in (("backend", "backend", "port"), ("frontend", "development UI", "vite_port")):
+        if part not in parts:
+            continue
         port = state.get(key)
         if not isinstance(port, int):
             port = _configured_port(data_home, key)
@@ -205,13 +217,33 @@ def _warn_about_ports(data_home: str, state: dict) -> None:
         print(f"Warning: port {port} is still in use. Another program may have taken the {label} port. Set {variable} to choose another port.", flush=True)
 
 
-def start(data_home: str, arguments: list[str]) -> int:
-    """Run a session until it ends, recording the processes so a later run can stop them."""
+def _session_parts(session: tuple[str, ...], entries: list[dict]) -> tuple[str, ...]:
+    """The parts a recorded session still runs; a session whose parts all ended but whose script lives on still holds them all."""
+    names = {entry.get("name") for entry in entries}
+    running = tuple(part for part in session if PROCESS_NAMES[part] in names)
+    return running or (session if entries else ())
+
+
+def _describe(parts: tuple[str, ...]) -> str:
+    return "mode" if parts == PARTS else parts[0]
+
+
+def _command(parts: tuple[str, ...], action: str) -> str:
+    return f"python scripts/dev.py {action}" + ("" if parts == PARTS else f" {parts[0]}")
+
+
+def start(data_home: str, arguments: list[str], parts: tuple[str, ...] = PARTS) -> int:
+    """Run a session of the given parts until it ends, recording the processes so a later run can stop them."""
+    frontend, backend_part = "frontend" in parts, "backend" in parts
+    if arguments and not backend_part:
+        raise SystemExit(f"Options are passed to the backend, which this session does not start: {' '.join(arguments)}")
     node, npm = shutil.which("node"), shutil.which("npm")
-    if not node or not npm:
+    if frontend and (not node or not npm):
         raise SystemExit("Node.js 20.19+ and npm are required for development mode.")
-    if _recorded(_read_state(data_home)):
-        raise SystemExit("Development mode is already running. End it first with python scripts/dev.py stop.")
+    for session in SESSIONS:
+        running = _session_parts(session, _recorded(_read_state(data_home, session)))
+        if set(running) & set(parts):
+            raise SystemExit(f"Development {_describe(running)} is already running. End it first with {_command(running, 'stop')}.")
     home, config_path = app_folders()
     library = Library(home, config_path=config_path)
     library.init()
@@ -219,27 +251,32 @@ def start(data_home: str, arguments: list[str]) -> int:
     ui_port = vite_port(library.config)
     if ui_port == port:
         raise SystemExit("vite_port and the backend port must be different. Set vite_port in workspace.json or VITE_PORT to choose another port.")
-    if _port_in_use(port):
+    if backend_part and _port_in_use(port):
         raise SystemExit(f"Port {port} is in use by another application. Set port in workspace.json or PORT to choose another port.")
-    if _port_in_use(ui_port):
+    if frontend and _port_in_use(ui_port):
         raise SystemExit(f"Port {ui_port} is in use by another application. Set vite_port in workspace.json or VITE_PORT to choose another port.")
-    env = {**os.environ, "PORT": str(port), "VITE_PORT": str(ui_port), "EGT_GDA_SYNC_DEV": "1"}
-    subprocess.run([npm, "ci"], cwd=FRONTEND, check=True)
-    # Run Vite directly rather than through npm, so stopping it stops a single process on every platform.
-    vite = subprocess.Popen([node, str(FRONTEND / "node_modules" / "vite" / "bin" / "vite.js")], cwd=FRONTEND, env=env)
-    backend = None
+    # Vite proxies /api to PORT and the backend points the browser at VITE_PORT, so both parts get both ports.
+    env = {**os.environ, "PORT": str(port), "VITE_PORT": str(ui_port), "EGT_GDA_SYNC_DEV": "1", "PYTHONUNBUFFERED": "1"}
+    vite = backend = None
     recorded = False
     try:
-        wait_for_dev_server(vite, ui_port)
-        backend = subprocess.Popen([sys.executable, "-m", "egt_gda_sync", *arguments], cwd=ROOT, env=env)
-        # The dev script comes last, because ending it already ends the two processes below it.
-        _write_state(data_home, {
-            "port": port,
-            "vite_port": ui_port,
-            "processes": [_record("backend", backend.pid), _record("vite", vite.pid), _record("dev", os.getpid())],
-        })
+        if frontend:
+            subprocess.run([npm, "ci"], cwd=FRONTEND, check=True)
+            # Run Vite directly rather than through npm, so stopping it stops a single process on every platform.
+            vite = subprocess.Popen([node, str(FRONTEND / "node_modules" / "vite" / "bin" / "vite.js")], cwd=FRONTEND, env=env)
+            if backend_part:
+                wait_for_dev_server(vite, ui_port)
+        if backend_part:
+            backend = subprocess.Popen([sys.executable, "-m", "egt_gda_sync", *arguments], cwd=ROOT, env=env)
+        # The dev script comes last, because ending it already ends the processes above it.
+        records = [_record(name, process.pid) for name, process in (("backend", backend), ("vite", vite)) if process]
+        _write_state(data_home, {"port": port, "vite_port": ui_port, "processes": [*records, _record("dev", os.getpid())]}, parts)
         recorded = True
-        return backend.wait()
+        # A part stopped on its own with `dev.py stop <part>` leaves the session running the other part.
+        started = [process for process in (backend, vite) if process]
+        while any(process.poll() is None for process in started):
+            time.sleep(0.2)
+        return backend.wait() if backend else 0
     except KeyboardInterrupt:
         return 0
     finally:
@@ -253,37 +290,57 @@ def start(data_home: str, arguments: list[str]) -> int:
                 except subprocess.TimeoutExpired:
                     process.kill()
         if recorded:
-            _clear_state(data_home)
+            _clear_state(data_home, parts)
 
 
-def stop(data_home: str) -> int:
-    """End a session started by this script, leaving every other program alone."""
-    state = _read_state(data_home)
-    _clear_state(data_home)
-    entries = _recorded(state)
-    if entries:
-        for entry in entries:
-            _send(entry["pid"], signal.SIGTERM)
-        _wait_for_exit(entries, STOP_TIMEOUT)
-        for entry in entries:
-            if _is_recorded(entry):
-                _send(entry["pid"], signal.SIGKILL)
-        _wait_for_exit(entries, STOP_TIMEOUT)
-        url = f" at http://127.0.0.1:{state['vite_port']}" if state.get("vite_port") else ""
-        print(f"Stopped EGT GDA Sync development mode{url}.", flush=True)
+def _end(entries: list[dict]) -> None:
+    for entry in entries:
+        _send(entry["pid"], signal.SIGTERM)
+    _wait_for_exit(entries, STOP_TIMEOUT)
+    for entry in entries:
+        if _is_recorded(entry):
+            _send(entry["pid"], signal.SIGKILL)
+    _wait_for_exit(entries, STOP_TIMEOUT)
+
+
+def stop(data_home: str, parts: tuple[str, ...] = PARTS) -> int:
+    """End the given parts of the sessions started by this script, leaving every other program alone."""
+    names = {PROCESS_NAMES[part] for part in parts}
+    stopped = False
+    ports: dict = {}
+    for session in SESSIONS:
+        state = _read_state(data_home, session)
+        ports = {**{key: state[key] for key in ("port", "vite_port") if key in state}, **ports}
+        entries = _recorded(state)
+        if set(session) <= set(parts):
+            # The whole session ends, its script included.
+            _clear_state(data_home, session)
+        else:
+            # Only one part of a session that runs both ends; its script keeps running the other part.
+            entries = [entry for entry in entries if entry.get("name") in names]
+        if entries:
+            _end(entries)
+            stopped = True
+    if stopped:
+        url = f" at http://127.0.0.1:{ports['vite_port']}" if "frontend" in parts and ports.get("vite_port") else ""
+        if parts == ("backend",) and ports.get("port"):
+            url = f" on port {ports['port']}"
+        print(f"Stopped EGT GDA Sync development {_describe(parts)}{url}.", flush=True)
     else:
-        print("EGT GDA Sync development mode is not running.", flush=True)
-    _warn_about_ports(data_home, state)
+        print(f"EGT GDA Sync development {_describe(parts)} is not running.", flush=True)
+    _warn_about_ports(data_home, ports, parts)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog="Other options are passed to the backend, for example --no-open.")
     parser.add_argument("action", nargs="?", default="start", choices=["start", "stop"], help="start or stop development mode; start is the default")
+    parser.add_argument("part", nargs="?", choices=PARTS, help="only the frontend (Vite) or only the backend; both when left out")
     args, arguments = parser.parse_known_args(sys.argv[1:] if argv is None else argv)
+    parts = (args.part,) if args.part else PARTS
     # The session's record stays in the default data folder, where a stop finds it after working_path changes.
     data_home = os.path.abspath(application_data_home())
-    return stop(data_home) if args.action == "stop" else start(data_home, arguments)
+    return stop(data_home, parts) if args.action == "stop" else start(data_home, arguments, parts)
 
 
 if __name__ == "__main__":

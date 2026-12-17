@@ -293,7 +293,7 @@ def test_development_records_the_processes_a_later_run_can_stop(tmp_path, monkey
             return 0
 
     monkeypatch.setattr(dev.subprocess, "Popen", Process)
-    monkeypatch.setattr(dev, "_write_state", lambda path, state: written.append((path, state)))
+    monkeypatch.setattr(dev, "_write_state", lambda path, state, parts: written.append((path, state)))
     assert dev.main() == 0
     assert written == [(os.path.abspath(home), {
         "port": 4567,
@@ -450,12 +450,129 @@ def test_stop_ends_real_processes(tmp_path, monkeypatch):
 
 def test_the_default_action_starts_and_the_remaining_options_reach_the_backend(monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "start", lambda _home, arguments: calls.append(("start", arguments)) or 0)
-    monkeypatch.setattr(dev, "stop", lambda _home: calls.append(("stop", [])) or 0)
-    for arguments in ([], ["--no-open"], ["stop"]):
+    monkeypatch.setattr(dev, "start", lambda _home, arguments, parts: calls.append(("start", arguments, parts)) or 0)
+    monkeypatch.setattr(dev, "stop", lambda _home, parts: calls.append(("stop", [], parts)) or 0)
+    for arguments in ([], ["--no-open"], ["stop"], ["start", "backend", "--no-open"], ["start", "frontend"], ["stop", "backend"]):
         monkeypatch.setattr(sys, "argv", ["scripts/dev.py", *arguments])
         assert dev.main() == 0
-    assert calls == [("start", []), ("start", ["--no-open"]), ("stop", [])]
+    both = ("frontend", "backend")
+    assert calls == [
+        ("start", [], both),
+        ("start", ["--no-open"], both),
+        ("stop", [], both),
+        ("start", ["--no-open"], ("backend",)),
+        ("start", [], ("frontend",)),
+        ("stop", [], ("backend",)),
+    ]
+
+
+def test_an_unknown_part_is_rejected(capsys):
+    with pytest.raises(SystemExit):
+        dev.main(["start", "database"])
+    assert "invalid choice" in capsys.readouterr().err
+
+
+def fake_processes(monkeypatch, started: list):
+    class Process:
+        def __init__(self, command, **options):
+            self.pid = len(started) + 4321
+            started.append((command, options))
+
+        def wait(self, _timeout=None):
+            return 0
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(dev.subprocess, "Popen", Process)
+
+
+def test_development_starts_only_the_backend(tmp_path, monkeypatch):
+    home, _settings = configured_workspace(tmp_path, 4567)
+    monkeypatch.setenv("EGT_GDA_SYNC_HOME", str(home))
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("VITE_PORT", raising=False)
+    # The backend needs neither Node.js nor npm ci.
+    monkeypatch.setattr(dev.shutil, "which", lambda name: None)
+    monkeypatch.setattr(dev.subprocess, "run", lambda *args, **kwargs: pytest.fail("npm ci belongs to the frontend"))
+    monkeypatch.setattr(dev, "_port_in_use", lambda _port: False)
+    monkeypatch.setattr(dev, "wait_for_dev_server", lambda *_args: pytest.fail("The backend does not wait for Vite"))
+    written, started = [], []
+    monkeypatch.setattr(dev, "_write_state", lambda path, state, parts: written.append((state, parts)))
+    fake_processes(monkeypatch, started)
+    assert dev.main(["start", "backend", "--no-open"]) == 0
+    [(command, options)] = started
+    assert command == [sys.executable, "-m", "egt_gda_sync", "--no-open"]
+    assert options["env"]["EGT_GDA_SYNC_DEV"] == "1"
+    assert options["env"]["PYTHONUNBUFFERED"] == "1"
+    assert options["env"]["PORT"] == "4567"
+    [(state, parts)] = written
+    assert parts == ("backend",)
+    assert [entry["name"] for entry in state["processes"]] == ["backend", "dev"]
+
+
+def test_development_starts_only_the_frontend(tmp_path, monkeypatch):
+    home, _settings = configured_workspace(tmp_path, 4567)
+    monkeypatch.setenv("EGT_GDA_SYNC_HOME", str(home))
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("VITE_PORT", raising=False)
+    monkeypatch.setattr(dev.shutil, "which", lambda name: f"/tools/{name}")
+    monkeypatch.setattr(dev.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(dev, "_port_in_use", lambda _port: False)
+    started = []
+    fake_processes(monkeypatch, started)
+    assert dev.main(["start", "frontend"]) == 0
+    [(command, options)] = started
+    assert command[0] == "/tools/node" and command[1].endswith("vite.js")
+    assert options["env"]["PORT"] == "4567"
+    assert not (home / "dev-frontend.json").exists()
+
+
+def test_development_rejects_backend_options_for_the_frontend(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="Options are passed to the backend"):
+        dev.main(["start", "frontend", "--no-open"])
+
+
+def test_development_rejects_a_part_already_running_in_a_full_session(tmp_path, monkeypatch):
+    home, _settings = configured_workspace(tmp_path, 4567)
+    monkeypatch.setenv("EGT_GDA_SYNC_HOME", str(home))
+    monkeypatch.setattr(dev, "_process_alive", lambda pid: True)
+    dev._write_state(home, {"processes": [{"name": "backend", "pid": 4321, "created": None}, {"name": "dev", "pid": 4322, "created": None}]})
+    monkeypatch.setattr(dev.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("No process may start"))
+    with pytest.raises(SystemExit, match="Development backend is already running. End it first with python scripts/dev.py stop backend"):
+        dev.main(["start", "backend"])
+
+
+def test_stop_ends_one_part_of_a_full_session(tmp_path, monkeypatch, capsys):
+    home = str(tmp_path)
+    dev._write_state(home, {
+        "port": 4567,
+        "vite_port": 5173,
+        "processes": [{"name": name, "pid": pid, "created": None} for name, pid in (("backend", 4321), ("vite", 4322), ("dev", 4323))],
+    })
+    alive, signals = {4321, 4322, 4323}, []
+    monkeypatch.setattr(dev, "_process_alive", lambda pid: pid in alive)
+    monkeypatch.setattr(dev, "_send", lambda pid, number: (signals.append((pid, number)), alive.discard(pid)))
+    monkeypatch.setattr(dev, "_port_in_use", lambda _port: False)
+    assert dev.stop(home, ("frontend",)) == 0
+    assert signals == [(4322, signal.SIGTERM)]
+    assert capsys.readouterr().out == "Stopped EGT GDA Sync development frontend at http://127.0.0.1:5173.\n"
+    # The session keeps its record, so a later stop still finds its backend.
+    assert (tmp_path / dev.STATE_FILE).exists()
+
+
+def test_stop_without_a_part_ends_every_session(tmp_path, monkeypatch):
+    home = str(tmp_path)
+    dev._write_state(home, {"port": 4567, "processes": [{"name": "backend", "pid": 4321, "created": None}, {"name": "dev", "pid": 4322, "created": None}]}, ("backend",))
+    dev._write_state(home, {"vite_port": 5173, "processes": [{"name": "vite", "pid": 4323, "created": None}, {"name": "dev", "pid": 4324, "created": None}]}, ("frontend",))
+    alive, signals = {4321, 4322, 4323, 4324}, []
+    monkeypatch.setattr(dev, "_process_alive", lambda pid: pid in alive)
+    monkeypatch.setattr(dev, "_send", lambda pid, number: (signals.append(pid), alive.discard(pid)))
+    monkeypatch.setattr(dev, "_port_in_use", lambda _port: False)
+    assert dev.stop(home) == 0
+    assert sorted(signals) == [4321, 4322, 4323, 4324]
+    assert not (tmp_path / "dev-backend.json").exists()
+    assert not (tmp_path / "dev-frontend.json").exists()
 
 
 @pytest.mark.parametrize("action", ["stpo", "restart"])
