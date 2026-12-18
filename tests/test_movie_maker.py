@@ -14,7 +14,7 @@ from egt_gda_sync.app.errors import AppError
 from egt_gda_sync.app.server import create_app
 from egt_gda_sync.assets import movie_maker
 from egt_gda_sync.assets.movie_maker import default_mask_width, encode_movie, encoder_of, movie_frame, movie_path
-from egt_gda_sync.assets.movies import describe_movie, packed_planes
+from egt_gda_sync.assets.movies import describe_movie, frame_layout, native_format, packed_alpha_layout, packed_planes
 from egt_gda_sync.workspace import library as library_module
 from egt_gda_sync.workspace.library import Library
 from tests.conftest import session_headers
@@ -692,7 +692,8 @@ def test_a_rotated_alpha_movie_reaches_the_file_and_preview(client):
         "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mpg",
         "descriptor": "RssMoviesData.json", "movieFormat": "halpha-rotated-10", "encoder": "mpeg2", "width": 24, "height": 16})
     assert response.status_code == 200, response.text
-    assert response.json()["entry"]["movieFormat"] == "halpha-rotated-10"
+    # The game engine splits a 34 pixel frame at 24, so the entry declares the movie in its name.
+    assert response.json()["entry"]["movieFormat"] == "halpha_rotated_16_10"
     movie = client.game / "m/fx/Spark-rgba.mpg"
     assert movie_size(movie) == (34, 16)
     preview = client.get("/api/rss-sync/movie-frame", params={"file": str(movie), "alphaFormat": "halpha-rotated-10"})
@@ -792,3 +793,93 @@ def test_a_new_file_can_leave_the_rss_keys_with_the_movie(client):
     refused = client.post("/api/asset-report/movie-file", json={
         "asset": asset, "source": spark, "movieFormat": "opaque", "fps": 25, "path": "../outside.avi", "encoder": "mpeg4"})
     assert refused.status_code == 400 and not (client.game.parent / "outside.avi").exists()
+
+
+def packed_movie(folder: Path, movie_format: str, name: str = "packed.mov") -> Path:
+    """A movie of 64 × 40 frames, a red bar that moves on a transparent background, packed in movie_format."""
+    frames = folder / f"frames-{movie_format}"
+    frames.mkdir(parents=True)
+    paths = []
+    for index in range(6):
+        image = np.zeros((40, 64, 4), np.uint8)
+        image[8:32, 10 + index * 6:22 + index * 6] = (0, 0, 255, 255)
+        paths.append((frames / f"f_{index}.png", None))
+        paths[-1][0].write_bytes(cv2.imencode(".png", image)[1].tobytes())
+    movie = folder / name
+    encode_movie(paths, 40, movie_format, movie)
+    shutil.rmtree(frames)
+    return movie
+
+
+@pytest.mark.parametrize("movie_format", ["valpha", "valpha-top", "halpha", "halpha-left", "halpha-rotated-24"])
+def test_a_packed_alpha_layout_is_found_in_the_frames(tmp_path, movie_format):
+    assert packed_alpha_layout(packed_movie(tmp_path, movie_format)) == movie_format
+
+
+def test_an_opaque_movie_shows_no_packed_alpha_layout(tmp_path):
+    assert packed_alpha_layout(packed_movie(tmp_path, "opaque")) is None
+
+
+def test_a_movie_that_no_rss_key_declares_is_recreated_with_the_alpha_of_its_frames(client):
+    movie = packed_movie(client.game / "m", "valpha", "Undeclared-rgba.mov")
+    client.post("/api/asset-report")
+    asset = next(row["id"] for row in client.get("/api/asset-report").json()["assets"] if row["resource"].endswith("Undeclared-rgba.mov"))
+    options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": asset}).json()
+    assert options["declared"] is False and options["currentFormat"] == "opaque" and options["frameFormat"] == "valpha"
+    assert options["movieFormat"] == "valpha" and (options["width"], options["height"]) == (64, 40)
+    assert options["formats"] == ["valpha", "valpha-top", "halpha", "halpha-left", "halpha-rotated-24", "opaque"]
+    response = client.post("/api/asset-report/movie-file", json={"asset": asset, "source": asset, "movieFormat": "halpha", "fps": 25})
+    assert response.status_code == 200, response.text
+    assert movie_size(movie) == (128, 40) and packed_alpha_layout(movie) == "halpha"
+    # Nothing declares it, so no descriptor changes.
+    assert json.loads((client.game / "RssMoviesData.json").read_text())["movies"] == []
+
+
+def test_the_game_engines_rotated_format_is_read_by_the_frame_width_and_declared_when_it_fits():
+    # The game engine finds a 1279 pixel picture in a 1780 pixel frame, the Tetra coin wins' 1280 + 500.
+    assert frame_layout("halpha_rotated_16_10", 1780) == "halpha-rotated-501"
+    assert native_format("halpha-rotated-500", 1280) == "halpha_rotated_16_10"
+    # A mask of another width, or a small picture that it splits elsewhere, keeps its own name.
+    assert native_format("halpha-rotated-400", 1280) == "halpha-rotated-400"
+    assert native_format("halpha-rotated-2", 6) == "halpha-rotated-2"
+    assert native_format("valpha", 1280) == "valpha"
+
+
+def engine_rotated_movie(client) -> tuple[str, Path]:
+    response = client.post("/api/asset-report/movie", json={
+        "asset": sequence(client, "ANIM_SPARK")["id"], "id": "ANIM_SPARK_MOVIE", "path": "m/fx/Spark-rgba.mpg",
+        "descriptor": "RssMoviesData.json", "movieFormat": "halpha-rotated-10", "encoder": "mpeg2", "width": 24, "height": 16})
+    assert response.status_code == 200, response.text
+    return response.json()["asset"], client.game / "m/fx/Spark-rgba.mpg"
+
+
+def declared_formats(client) -> list:
+    return [item.get("movieFormat") for item in json.loads((client.game / "RssMoviesData.json").read_text())["movies"]]
+
+
+def test_a_movie_in_the_game_engines_rotated_format_is_recreated_and_its_rss_keys_follow(client):
+    asset, movie = engine_rotated_movie(client)
+    assert declared_formats(client) == ["halpha_rotated_16_10"]
+    options = client.get("/api/asset-report/movie-file", params={"asset": asset, "source": asset}).json()
+    assert options["currentFormat"] == "halpha_rotated_16_10" and options["frameFormat"] == "halpha-rotated-10"
+    assert options["movieFormat"] == "halpha-rotated-10" and "halpha-rotated-10" in options["formats"]
+    assert (options["width"], options["height"]) == (24, 16)
+    body = {"asset": asset, "source": asset, "fps": 25, "encoder": "mpeg2"}
+    # The same layout keeps the game engine's name.
+    response = client.post("/api/asset-report/movie-file", json={**body, "movieFormat": "halpha-rotated-10"})
+    assert response.status_code == 200, response.text
+    assert declared_formats(client) == ["halpha_rotated_16_10"] and movie_size(movie) == (34, 16)
+    # Another layout is declared in its own name.
+    response = client.post("/api/asset-report/movie-file", json={**body, "movieFormat": "valpha"})
+    assert response.status_code == 200, response.text
+    assert declared_formats(client) == ["valpha"] and movie_size(movie) == (24, 32)
+    assert packed_alpha_layout(movie) == "valpha"
+
+
+def test_recreating_without_alpha_removes_the_game_engines_rotated_format(client):
+    asset, movie = engine_rotated_movie(client)
+    spark = sequence(client, "ANIM_SPARK")["id"]
+    response = client.post("/api/asset-report/movie-file", json={
+        "asset": asset, "source": spark, "movieFormat": "opaque", "fps": 25, "encoder": "mpeg2"})
+    assert response.status_code == 200, response.text
+    assert declared_formats(client) == [None] and movie_size(movie) == (6, 4)

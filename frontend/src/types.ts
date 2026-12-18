@@ -168,6 +168,9 @@ export interface MovieSource { asset: string; name: string; resource: string; fr
  * encoder is offered: one that does not write the movie's file type makes a new file. */
 export interface RecreateMovieOptions extends Omit<MovieOptions, 'id' | 'keys' | 'descriptors' | 'language' | 'resolution' | 'variants'> {
   sources: MovieSource[]; source: string; current: MovieFacts; currentFormat: MovieFormat; sourceFps: number;
+  /** For the movie's own frames, their packed alpha layout: the declared one, or else the one found in them; null when
+   * they are opaque, and for an image sequence. */
+  frameFormat: MovieFormat | null;
   /** path is the movie's, relative to the game folder; resource relative to the resources folder; declared whether any
    * Movie entry names it. */
   resource: string; declared: boolean;
@@ -175,7 +178,8 @@ export interface RecreateMovieOptions extends Omit<MovieOptions, 'id' | 'keys' |
 }
 /** A packed alpha layout: the mask as large as the picture beside it, or turned a quarter clockwise and scaled to a width
  * and the picture's height, to its right. */
-export type MovieAlphaFormat = 'valpha' | 'valpha-top' | 'halpha' | 'halpha-left' | `halpha-rotated-${number}`;
+/** A packed alpha layout; halpha_rotated_16_10 is the game engine's rotated one, read by the frame's width. */
+export type MovieAlphaFormat = 'valpha' | 'valpha-top' | 'halpha' | 'halpha-left' | `halpha-rotated-${number}` | 'halpha_rotated_16_10';
 export type MovieFormat = MovieAlphaFormat | 'opaque';
 export type MovieEncoder = 'h264' | 'hevc' | 'mpeg2' | 'mpeg4';
 /** How an asset that no descriptor declares can be declared: the paths its entry names, and the kinds that can, the

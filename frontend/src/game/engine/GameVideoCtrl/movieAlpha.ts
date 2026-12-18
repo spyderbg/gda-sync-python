@@ -4,6 +4,22 @@ import type { MovieAlphaFormat } from '../../../types';
 // picture below it (valpha), above it (valpha-top), to its right (halpha) or to its left (halpha-left); or, in
 // halpha-rotated-<width>, turned a quarter clockwise and scaled to that width and the picture's height, to its right.
 const ROTATED = /^halpha-rotated-([1-9]\d{0,4})$/;
+// The game engine's rotated layout: the picture is w * 1600 / 2226 of the frame's width w (a 16:10 picture beside its
+// mask turned a quarter), the mask the rest, as MovieElement.cpp reads it.
+export const NATIVE_ROTATED_ALPHA = 'halpha_rotated_16_10';
+
+/** The width of the mask that the game engine finds in a halpha_rotated_16_10 frame this wide. */
+export function nativeMaskWidth(frameWidth: number): number {
+  return frameWidth - Math.floor(frameWidth * 1600 / 2226);
+}
+
+/** The format to declare a movie made in format with a picture this wide in: halpha_rotated_16_10 for a rotated mask
+ * where the game engine finds the picture, to within 0.2 % of its width, or else format (as native_format). */
+export function nativeMovieFormat<T extends string>(format: T, pictureWidth: number): T | typeof NATIVE_ROTATED_ALPHA {
+  const mask = rotatedMaskWidth(format);
+  if (mask === null || !(pictureWidth > 0)) return format;
+  return Math.abs(Math.floor((pictureWidth + mask) * 1600 / 2226) - pictureWidth) * 500 <= pictureWidth ? NATIVE_ROTATED_ALPHA : format;
+}
 
 /** The width of a halpha-rotated-<width> movie's mask, or null for another format. */
 export function rotatedMaskWidth(format: string | undefined): number | null {
@@ -13,13 +29,13 @@ export function rotatedMaskWidth(format: string | undefined): number | null {
 
 export function isMovieAlphaFormat(format: string | undefined): format is MovieAlphaFormat {
   return format === 'valpha' || format === 'valpha-top' || format === 'halpha' || format === 'halpha-left'
-    || rotatedMaskWidth(format) !== null;
+    || format === NATIVE_ROTATED_ALPHA || rotatedMaskWidth(format) !== null;
 }
 
 /** Where a packed frame's picture and mask are, in video pixels: the picture's size and position, the mask's position
  * and size, and whether the mask is turned a quarter clockwise. A frame too small for its layout has an empty picture. */
 export function movieAlphaRects(videoWidth: number, videoHeight: number, format: MovieAlphaFormat) {
-  const maskWidth = rotatedMaskWidth(format);
+  const maskWidth = format === NATIVE_ROTATED_ALPHA ? nativeMaskWidth(videoWidth) : rotatedMaskWidth(format);
   if (maskWidth !== null) {
     const width = Math.max(0, videoWidth - maskWidth);
     return {

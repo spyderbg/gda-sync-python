@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from 'vue';
 import {number, plural, splitPath} from '../format';
-import {rotatedMaskWidth} from '../game/engine/GameVideoCtrl/movieAlpha';
+import {NATIVE_ROTATED_ALPHA, nativeMovieFormat, rotatedMaskWidth} from '../game/engine/GameVideoCtrl/movieAlpha';
 import type {MovieEncoder, MovieFormat, MovieOptions, RecreateMovieOptions, ReportAsset} from '../types';
 import {busy, copy, createMovie, movieOptions, recreateMovie, recreateMovieOptions} from '../workspace';
 import AppModal from './AppModal.vue';
@@ -72,7 +72,11 @@ const layout = ref<Layout>('valpha');
 const maskWidth = ref<number | string>('');
 const format = computed<MovieFormat>(() => layout.value === 'halpha-rotated' ? `halpha-rotated-${Number(maskWidth.value)}` : layout.value);
 const removingAlpha = computed(() => recreation.value && recreation.value.currentFormat !== 'opaque' && layout.value === 'opaque');
-const needsNativeSupport = computed(() => ['valpha-top', 'halpha-left', 'halpha-rotated'].includes(layout.value));
+// Alpha that no RSS key declares, found in the frames of the movie being recreated.
+const foundAlpha = computed(() => recreation.value?.frameFormat && recreation.value.currentFormat === 'opaque'
+  ? recreation.value.frameFormat : null);
+const needsNativeSupport = computed(() => ['valpha-top', 'halpha-left', 'halpha-rotated'].includes(layout.value)
+  && declaredFormat.value !== NATIVE_ROTATED_ALPHA);
 const fps = ref<number | string>('');
 const encoder = ref<MovieEncoder>('h264');
 const encoderInfo = computed(() => options.value?.encoders.find(item => item.id === encoder.value) ?? options.value?.encoders[0]);
@@ -179,7 +183,12 @@ const outputPath = computed(() => path.value.trim().replaceAll('\\', '/'));
 // A movie remade at another path makes a new file there; the movie stays, and its RSS keys move unless that is unticked.
 const newFile = computed(() => !!recreation.value && outputPath.value !== recreation.value.path);
 const moveKeys = ref(true);
-const formatChanging = computed(() => !!recreation.value && format.value !== recreation.value.currentFormat);
+// The format the RSS keys declare: the game engine's name for a rotated mask that it reads the same way.
+const declaredFormat = computed<MovieFormat>(() => {
+  const columns = Number(width.value);
+  return nativeMovieFormat(format.value, columns + columns % 2);
+});
+const formatChanging = computed(() => !!recreation.value && declaredFormat.value !== recreation.value.currentFormat);
 // The path's file type, when the encoder writes it.
 const extension = computed(() => {
   const value = extensionOf(outputPath.value);
@@ -241,7 +250,8 @@ async function loadRecreation(chosen?: string) {
     source.value = result.source;
     if (first) path.value = result.path;
     if (first || !result.formats.map(layoutOf).includes(layout.value)) useFormat(result.movieFormat);
-    if (first) useMaskWidth(result.formats);
+    // The movie's own rotated mask gives its width, also when its frames are chosen after a sequence.
+    if (first || rotatedMaskWidth(result.frameFormat ?? undefined) !== null) useMaskWidth(result.formats);
     if (first) {
       fps.value = result.fps > 0 ? result.fps : '';
       chooseEncoder(result.encoder);
@@ -309,7 +319,7 @@ const problems = computed(() => {
 });
 // One Movie entry for each ImageSequence entry of the sequence's id with its frames, with its resolution and language.
 const entries = computed(() => {
-  const movieFormat = layout.value === 'opaque' ? {} : {movieFormat: format.value};
+  const movieFormat = layout.value === 'opaque' ? {} : {movieFormat: declaredFormat.value};
   return (creation.value?.variants ?? [{}]).map(variant => ({id: key.value.trim(), path: outputPath.value, ...movieFormat, ...variant}));
 });
 const variantsLabel = computed(() => (creation.value?.variants.length ?? 0) > 1
@@ -557,12 +567,14 @@ async function create() {
         <div class="movie-field" data-field="size">
           <label class="movie-label" for="movie-format">Format</label>
           <select id="movie-format" class="form-control form-control-sm" :value="layout" :disabled="layouts.length === 1"
-                  :aria-describedby="needsNativeSupport ? 'movie-alpha-note' : undefined"
+                  :aria-describedby="[needsNativeSupport && 'movie-alpha-note', foundAlpha && 'movie-found-alpha'].filter(Boolean).join(' ') || undefined"
                   @change="chooseLayout(($event.target as HTMLSelectElement).value as Layout)">
             <option v-for="item in layouts" :key="item" :value="item">{{ LAYOUTS[item] }}</option>
           </select>
           <small v-if="needsNativeSupport" id="movie-alpha-note" class="movie-field-note text-muted">Plays with alpha in
             GDA Sync. Native playback requires renderer support for this layout.</small>
+          <small v-if="foundAlpha" id="movie-found-alpha" class="movie-field-note text-muted">The movie's frames are
+            packed as {{ foundAlpha }}, which {{ recreation?.declared ? 'its RSS keys do not declare' : 'no RSS key declares' }}.</small>
         </div>
         <div v-if="layout === 'halpha-rotated'" class="movie-field" data-field="size">
           <label class="movie-label" for="movie-mask-width">Mask width</label>
@@ -607,10 +619,10 @@ async function create() {
     </form>
     <div class="modal-footer movie-footer">
       <span v-if="recreation && newFile" class="text-muted">The movie stays. {{ recreation.declared && moveKeys
-          ? `Its RSS keys name the new file${formatChanging ? ` and declare ${format}` : ''}, their descriptors' previous versions saved in your backups.`
+          ? `Its RSS keys name the new file${formatChanging ? ` and declare ${declaredFormat}` : ''}, their descriptors' previous versions saved in your backups.`
           : 'No RSS key names the new file.' }} Undoing removes the new file.</span>
       <span v-else-if="removingAlpha" class="text-muted">The movie and its declarations will be updated to remove alpha. Previous versions are saved in your backups.</span>
-      <span v-else-if="formatChanging" class="text-muted">The movie and its declarations will be updated to {{ format }}. Previous versions are saved in your backups.</span>
+      <span v-else-if="formatChanging" class="text-muted">The movie and its declarations will be updated to {{ declaredFormat }}. Previous versions are saved in your backups.</span>
       <span v-else-if="recreating" class="text-muted">The recreated movie keeps its path and RSS keys. Its previous version is saved in your backups.</span>
       <span v-else-if="!declare" class="text-muted">The sequence stays and no RSS key is added. {{ overwrite
           ? 'A file already at the path is replaced and saved in your backups, and the entries naming it get its format.' : 'Undoing removes the movie.' }}</span>

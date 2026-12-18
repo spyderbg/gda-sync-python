@@ -64,7 +64,12 @@ PACKED_ALPHA_LAYOUTS = {
 # The mask turned a quarter clockwise, scaled to the width the name ends with and the picture's height, to its right.
 ROTATED_ALPHA_PREFIX = "halpha-rotated-"
 ROTATED_ALPHA = re.compile(r"halpha-rotated-([1-9][0-9]{0,4})")
-PACKED_ALPHA_PATTERN = r"^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4})$"
+# The game engine's name for a rotated mask: its picture is width * 1600 // 2226 of the frame's width (a 16:10 picture
+# beside its mask turned a quarter), the mask the rest. A movie is read in it, and declared in it when its rotated mask
+# fits (native_format), but made as halpha-rotated-<width>.
+NATIVE_ROTATED_ALPHA = "halpha_rotated_16_10"
+NATIVE_PICTURE_SHARE = (1600, 2226)
+PACKED_ALPHA_PATTERN = r"^(valpha|valpha-top|halpha|halpha-left|halpha-rotated-[1-9][0-9]{0,4}|halpha_rotated_16_10)$"
 # The version of the fingerprint: cached fingerprints of another are made again.
 VERSION = 1
 # The frames of a fingerprint, at most, and the size of their gray thumbnails. A movie of up to FRAMES frames keeps every
@@ -107,7 +112,38 @@ def rotated_mask_width(movie_format: str | None) -> int | None:
 
 
 def is_packed_alpha(movie_format: str | None) -> bool:
+    """Whether a movie can be made in this packed alpha layout."""
     return movie_format in PACKED_ALPHA_LAYOUTS or rotated_mask_width(movie_format) is not None
+
+
+def is_declared_alpha(movie_format: str | None) -> bool:
+    """Whether a declared format packs alpha: a layout a movie can be made in, or the game engine's rotated one."""
+    return is_packed_alpha(movie_format) or movie_format == NATIVE_ROTATED_ALPHA
+
+
+def native_mask_width(frame_width: int) -> int:
+    """The width of the mask that the game engine finds in a NATIVE_ROTATED_ALPHA frame this wide."""
+    share, whole = NATIVE_PICTURE_SHARE
+    return frame_width - frame_width * share // whole
+
+
+def frame_layout(movie_format: str | None, frame_width: int) -> PackedAlphaFormat | None:
+    """The packed layout of a movie's frames, this wide, that a format declares: the game engine's rotated one as
+    halpha-rotated-<width>, or None for an opaque movie."""
+    if movie_format == NATIVE_ROTATED_ALPHA:
+        return f"{ROTATED_ALPHA_PREFIX}{native_mask_width(frame_width)}"
+    return movie_format if is_packed_alpha(movie_format) else None
+
+
+def native_format(movie_format: str, picture_width: int) -> str:
+    """The format to declare a movie made in movie_format with a picture this wide in: NATIVE_ROTATED_ALPHA for a rotated
+    mask where the game engine finds the picture, to within 0.2 % of its width (a 1280 × 800 picture with its 500
+    pixel mask is split at 1279), or else movie_format."""
+    if (mask_width := rotated_mask_width(movie_format)) is not None and picture_width > 0:
+        share, whole = NATIVE_PICTURE_SHARE
+        if abs((picture_width + mask_width) * share // whole - picture_width) * 500 <= picture_width:
+            return NATIVE_ROTATED_ALPHA
+    return movie_format
 
 
 def plays_in_browser(codec: str | None) -> bool:
@@ -192,6 +228,8 @@ def _frame_at(capture: cv2.VideoCapture, index: int) -> np.ndarray | None:
 def packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[np.ndarray, np.ndarray]:
     """A packed frame's picture and its mask, each with the frame's channels and the picture's size: empty when the frame
     is too small for the layout. A rotated mask is turned back and scaled to the picture's size."""
+    if movie_format == NATIVE_ROTATED_ALPHA:
+        movie_format = f"{ROTATED_ALPHA_PREFIX}{native_mask_width(frame.shape[1])}"
     if (mask_width := rotated_mask_width(movie_format)) is not None:
         height, width = frame.shape[0], frame.shape[1] - mask_width
         if width <= 0 or not height:
@@ -202,6 +240,130 @@ def packed_planes(frame: np.ndarray, movie_format: PackedAlphaFormat) -> tuple[n
     half = frame.shape[axis] // 2
     first, second, _ = np.split(frame, (half, half * 2), axis=axis)
     return (second, first) if alpha_first else (first, second)
+
+
+# Finding a packed alpha layout in a movie's frames (packed_alpha_layout): the frames sampled, the pixels next to a split
+# that chroma subsampling blurs, the mean channel spread of a grayscale mask, in levels, the mask levels that count as
+# transparent, the part of a mask that must be transparent in some frame, the mean level a premultiplied picture stays
+# under where its mask is transparent, and how well, at least, the picture's visible pixels and its mask's must overlap
+# (intersection over union), or its brightness follow its mask (correlation).
+LAYOUT_SAMPLES = 6
+LAYOUT_MARGIN = 4
+GRAY_SPREAD = 3.0
+CLEAR_LEVEL = 16
+CLEAR_PART = 0.01
+DARK_LEVEL = 12.0
+MIN_OVERLAP_SCORE = 0.8
+# The height of the frames a rotated mask's width is first searched in.
+SEARCH_HEIGHT = 200
+
+
+def _sampled_frames(path: Path | str, count: int = LAYOUT_SAMPLES) -> list[np.ndarray]:
+    """Up to count frames taken at equal steps across a movie."""
+    with _Capture(path) as capture:
+        total = max(1, int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 1))
+        frames = [frame for index in dict.fromkeys(int(value) for value in np.linspace(0, total - 1, count))
+                  if (frame := _frame_at(capture, index)) is not None]
+        if not frames and (frame := _frame_at(capture, 0)) is not None:
+            frames.append(frame)
+    return frames
+
+
+def _channel_spread(frame: np.ndarray) -> np.ndarray:
+    """Each pixel's largest channel difference: 0 for gray."""
+    pixels = frame.astype(np.int16)
+    return pixels.max(axis=2) - pixels.min(axis=2)
+
+
+def _overlap(frames: list[np.ndarray], movie_format: PackedAlphaFormat) -> float:
+    """How well the frames hold a premultiplied picture and its mask in this layout, from 0 to 1: 0 unless the mask is
+    transparent somewhere and wherever it is the picture is dark; or else how well the picture's visible pixels and the
+    mask's overlap, which they do in the frames' layout and not in another that splits them elsewhere."""
+    transparent, scores = False, []
+    for frame in frames:
+        picture, mask = packed_planes(frame, movie_format)
+        if not picture.size or picture.shape[:2] != mask.shape[:2]:
+            return 0.0
+        alpha = mask.max(axis=2)
+        clear = alpha < CLEAR_LEVEL
+        if clear.mean() < CLEAR_PART:
+            continue
+        transparent = True
+        if float(picture[clear].mean()) > DARK_LEVEL:
+            return 0.0
+        visible, covered = picture.max(axis=2) >= CLEAR_LEVEL, ~clear
+        union = np.count_nonzero(visible | covered)
+        scores.append(np.count_nonzero(visible & covered) / union if union else 1.0)
+    return float(np.mean(scores)) if transparent else 0.0
+
+
+def _correlation(frames: list[np.ndarray], movie_format: PackedAlphaFormat) -> float:
+    """How closely the picture's brightness follows its mask in this layout, from -1 to 1: a premultiplied picture is no
+    brighter than its mask, and as bright where its color is saturated, so the correlation peaks where the layout splits
+    them."""
+    values = []
+    for frame in frames:
+        picture, mask = packed_planes(frame, movie_format)
+        if not picture.size or picture.shape[:2] != mask.shape[:2]:
+            return 0.0
+        brightness, alpha = picture.max(axis=2).ravel().astype(np.float32), mask.max(axis=2).ravel().astype(np.float32)
+        if brightness.std() and alpha.std():
+            values.append(float(np.corrcoef(brightness, alpha)[0, 1]))
+    return float(np.mean(values)) if values else 0.0
+
+
+def _best_rotated(frames: list[np.ndarray], widths: range) -> tuple[float, float, int]:
+    """Of these mask widths, the one where the picture and mask fit best: its fit, (correlation + overlap) / 2, the
+    higher of the two, and the width."""
+    best = (-1.0, 0.0, 0)
+    for width in widths:
+        layout = f"{ROTATED_ALPHA_PREFIX}{width}"
+        correlation, overlap = _correlation(frames, layout), _overlap(frames, layout)
+        best = max(best, ((correlation + overlap) / 2, max(correlation, overlap), width))
+    return best
+
+
+def _rotated_layout(frames: list[np.ndarray]) -> PackedAlphaFormat | None:
+    """The rotated mask layout of the frames: the gray strip at their right edge holds the mask, under half the frame,
+    and a transparent edge of the picture may look gray too, so the mask's width is the one where the picture and mask
+    fit best: found in frames scaled to SEARCH_HEIGHT, then to the pixel near it."""
+    gray = np.mean([_channel_spread(frame).mean(axis=0) for frame in frames], axis=0) <= GRAY_SPREAD
+    strip = int(np.argmin(gray[::-1])) if not gray.all() else len(gray)
+    strip = min(strip + strip % 2, (len(gray) - 1) // 2)
+    if strip < 2:
+        return None
+    height, width = frames[0].shape[:2]
+    scale = max(1, height // SEARCH_HEIGHT)
+    low, high = 2, strip
+    if scale > 1:
+        small = [cv2.resize(frame, (width // scale, height // scale), interpolation=cv2.INTER_AREA) for frame in frames]
+        near = _best_rotated(small, range(strip // scale, 0, -1))[2] * scale
+        low, high = max(2, near - 2 * scale), min(strip, near + 2 * scale)
+    _fit, score, mask_width = _best_rotated(frames, range(high - high % 2, low - 1, -2))
+    return f"{ROTATED_ALPHA_PREFIX}{mask_width}" if mask_width and score >= MIN_OVERLAP_SCORE else None
+
+
+def packed_alpha_layout(path: Path | str) -> PackedAlphaFormat | None:
+    """The packed alpha layout a movie's frames show, for a movie that no entry declares one for, or None for an opaque
+    movie: a layout whose mask part is gray in every sampled frame, and transparent in some, with the picture dark
+    wherever it is and visible where the mask is not. A rotated mask is in the gray strip at the right edge."""
+    try:
+        frames = _sampled_frames(path)
+    except (ValueError, cv2.error):
+        return None
+    if not frames:
+        return None
+    height, width = frames[0].shape[:2]
+    margin = LAYOUT_MARGIN
+    masks = {"valpha": lambda frame: frame[height // 2 + margin:],
+             "valpha-top": lambda frame: frame[:height // 2 - margin],
+             "halpha": lambda frame: frame[:, width // 2 + margin:],
+             "halpha-left": lambda frame: frame[:, :width // 2 - margin]}
+    for layout, mask in masks.items():
+        if all(mask(frame).size and _channel_spread(mask(frame)).mean() <= GRAY_SPREAD for frame in frames) \
+                and _overlap(frames, layout) >= MIN_OVERLAP_SCORE:
+            return layout
+    return _rotated_layout(frames)
 
 
 def unstacked(frame: np.ndarray, movie_format: PackedAlphaFormat = "valpha") -> np.ndarray:

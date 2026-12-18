@@ -33,8 +33,9 @@ from egt_gda_sync.app.errors import AppError, error_message
 from egt_gda_sync.app.folders import HOME_VARIABLE, WORKING_PATH, default_data_folder, working_folder
 from egt_gda_sync.workspace.asset_report import AssetReports, inventory
 from egt_gda_sync.assets.fonts import FONT_EXTENSIONS, describe_font
-from egt_gda_sync.assets.movies import (MOVIE_EXTENSIONS, PACKED_ALPHA_LAYOUTS, PackedAlphaFormat, describe_movie, is_packed_alpha,
-                                        movie_thumbnail, rotated_mask_width)
+from egt_gda_sync.assets.movies import (MOVIE_EXTENSIONS, NATIVE_ROTATED_ALPHA, PACKED_ALPHA_LAYOUTS, ROTATED_ALPHA_PREFIX,
+                                        PackedAlphaFormat, describe_movie, frame_layout, is_declared_alpha, movie_thumbnail,
+                                        native_format, packed_alpha_layout, rotated_mask_width)
 from egt_gda_sync.assets.movie_maker import (DEFAULT_ENCODER, ENCODERS, MAX_GOP_SIZE, MAX_SIZE as MAX_MOVIE_SIZE, MOVIE_CONTAINERS,
                                             browser_copy, encode_movie, encoded_frame_size, encoder_for, encoder_of, encoder_options,
                                             ffmpeg_templates, inspect_frames, is_movie_format, movie_formats, movie_match, movie_path,
@@ -1152,13 +1153,19 @@ class Library:
             if replacing and not (overwrite and os.path.isfile(movie) and not os.path.islink(movie)):
                 raise AppError(f"{relative_path} exists already", 409)
             previous = file_hash(movie) if replacing else None
+            try:
+                picture = inspect_frames(frames)[1:]
+            except (OSError, ValueError) as error:
+                raise AppError(f"The frames cannot be read: {error_message(error)}", 400) from error
+            # The entries declare the format in the game engine's name when it has one.
+            declared_format = native_format(movie_format, padded_size(*(size or picture))[0])
             entries, new_entry, line = [], None, None
             # The descriptors this changes, by their files: their bytes now and after.
             changes: dict[str, tuple[bytes, bytes]] = {}
             if declare:
                 descriptor_relative = os.path.relpath(targets[descriptor], resources)
                 target = safe_path(resources, descriptor_relative)
-                entries = [{"id": movie_id, "path": relative_path, **({"movieFormat": movie_format} if movie_format != "opaque" else {}), **variant}
+                entries = [{"id": movie_id, "path": relative_path, **({"movieFormat": declared_format} if movie_format != "opaque" else {}), **variant}
                            for variant in variants]
                 new_entry = entries[0]
                 try:
@@ -1184,7 +1191,7 @@ class Library:
                     bom = current.startswith(b"\xef\xbb\xbf")
                     try:
                         text, count = set_movie_format(Path(document_path), current[3 if bom else 0:].decode("utf-8"), game,
-                                                       resolved_movie, movie_format)
+                                                       resolved_movie, declared_format)
                     except (UnicodeDecodeError, ValueError) as error:
                         raise AppError(error_message(error), 400) from error
                     if count:
@@ -1236,7 +1243,7 @@ class Library:
             else:
                 message = f"Made movie {relative_path} from {label}{replaced}"
             if updated:
-                message += f", and set {updated} {'entry' if updated == 1 else 'entries'} naming it to {movie_format}"
+                message += f", and set {updated} {'entry' if updated == 1 else 'entries'} naming it to {declared_format}"
             changed = [*(_portable(os.path.relpath(path_to_change, resources)) for path_to_change in changes), movie_relative]
             self._record("edit", message, changed, os.path.getsize(movie))
             backups.write_manifest(folder, action="edit", message=message, root=resources,
@@ -1279,7 +1286,7 @@ class Library:
         formats = {item.movieFormat or "opaque" for item in entries}
         if len(formats) > 1:
             raise AppError(f"The movie is declared in different formats: {', '.join(sorted(formats))}", 409)
-        if unknown := [item for item in formats if not is_movie_format(item)]:
+        if unknown := [item for item in formats if not is_movie_format(item) and not is_declared_alpha(item)]:
             raise AppError(f"A movie of the format {unknown[0]} cannot be made", 400)
         ids = {item.id for item in entries}
         ranked = []
@@ -1294,11 +1301,35 @@ class Library:
         ranked.sort(key=lambda pair: pair[0])
         return row, movie, next(iter(formats), ""), [source for _rank, source in ranked], declarations
 
+    @staticmethod
+    def _frames_layout(movie: Path, declared: str, frame_width: int) -> PackedAlphaFormat | None:
+        """The packed alpha layout of a movie's own frames, this wide: the one its entries declare (the game engine's
+        rotated one as halpha-rotated-<width>), or else, when none declares one (it has no entry, as a movie made without
+        an RSS key, or its entries declare it opaque), the one its frames show."""
+        return frame_layout(declared, frame_width) if is_declared_alpha(declared) else packed_alpha_layout(movie)
+
+    @staticmethod
+    def _makeable(movie_format: str) -> str:
+        """A format a movie can be made in: a rotated mask's width rounded down to an even one."""
+        if (mask_width := rotated_mask_width(movie_format)) is not None and mask_width % 2:
+            return f"{ROTATED_ALPHA_PREFIX}{max(2, mask_width - 1)}"
+        return movie_format
+
+    @staticmethod
+    def _picture_size(width: int, height: int, layout: PackedAlphaFormat | None) -> tuple[int, int]:
+        """The picture of a frame this large packed in layout, without its mask."""
+        if (mask_width := rotated_mask_width(layout)) is not None:
+            return max(1, width - mask_width), height
+        if layout in PACKED_ALPHA_LAYOUTS:
+            axis, _ = PACKED_ALPHA_LAYOUTS[layout]
+            return width // 2 if axis == 1 else width, height // 2 if axis == 0 else height
+        return width, height
+
     def recreate_movie_options(self, asset: str, source: str | None = None) -> dict:
         """How a movie's file can be recreated: the options of movie_options without an id or a descriptor, from the
         source, an image sequence or the movie itself (its own asset id). Without a source, from the sequence the movie
         was likely made of, or else itself. A sequence makes any format; the movie's own frames any packed layout when
-        they have one, or else only opaque. width and height are the source's picture, without a packed alpha mask. Every
+        they have one, declared or else found in them (frameFormat), or else only opaque. width and height are the source's picture, without a packed alpha mask. Every
         encoder is offered, the one of the movie's codec chosen: one that does not write the movie's file type makes a
         new file."""
         row, movie, declared, sources, declarations = self._movie_asset(asset)
@@ -1309,15 +1340,14 @@ class Library:
         if "movie" not in described:
             raise AppError(f"The movie cannot be read: {described['movieError']}", 400)
         facts = described["movie"]
+        # The declared format as one a movie is made in: the game engine's rotated one as its halpha-rotated-<width>.
+        made = self._makeable(frame_layout(declared, facts["width"]) or declared) if declared else ""
+        layout = None
         if source == asset:
-            movie_format = declared or "opaque"
-            picture = facts["width"], facts["height"]
-            if (mask_width := rotated_mask_width(declared)) is not None:
-                picture = max(1, facts["width"] - mask_width), facts["height"]
-            elif declared in PACKED_ALPHA_LAYOUTS:
-                axis, _ = PACKED_ALPHA_LAYOUTS[declared]
-                picture = facts["width"] // 2 if axis == 1 else facts["width"], facts["height"] // 2 if axis == 0 else facts["height"]
-            frames, sequence, packed_source = facts["frames"], None, is_packed_alpha(declared)
+            layout = self._frames_layout(movie, declared, facts["width"])
+            movie_format = self._makeable(layout) if layout else made or "opaque"
+            picture = self._picture_size(facts["width"], facts["height"], layout)
+            frames, sequence, packed_source = facts["frames"], None, layout is not None
         else:
             sequence_row, _game, _documents, files = self._sequence_asset(source)
             sequence = sequence_row["sequence"]
@@ -1325,19 +1355,19 @@ class Library:
                 suggested, width, height = inspect_frames(files)
             except (OSError, ValueError) as error:
                 raise AppError(f"The frames cannot be read: {error_message(error)}", 400) from error
-            picture, movie_format = (width, height), declared or suggested
+            picture, movie_format = (width, height), made or suggested
             frames, packed_source = len(files), True
         width, height = padded_size(*picture)
         formats = movie_formats(width, height) if packed_source else ["opaque"]
-        # A declared rotated mask's width is offered instead of the default one.
-        if rotated_mask_width(declared) is not None:
-            formats = [declared if rotated_mask_width(item) is not None else item for item in formats]
+        # A declared rotated mask's width, or the one of the movie's frames, is offered instead of the default one.
+        if (rotated := next((self._makeable(item) for item in (made, layout) if rotated_mask_width(item) is not None), None)) is not None:
+            formats = [rotated if rotated_mask_width(item) is not None else item for item in formats]
         sizes = {item: encoded_frame_size(width, height, item) for item in formats}
         frame_time = sequence["frameTime"] if sequence else 0
         return {"path": _portable(os.path.relpath(movie, self._asset_game(self._comparison(*self._active_workspace())[1]).resolve())),
                 "resource": _portable(row["resource"]), "sources": sources, "source": source, "current": facts,
                 "width": picture[0], "height": picture[1], "maxSize": MAX_MOVIE_SIZE,
-                "currentFormat": declared or "opaque", "declared": bool(entries),
+                "currentFormat": declared or "opaque", "frameFormat": layout, "declared": bool(entries),
                 "languages": sorted({item.language for item in entries}, key=lambda value: value or ""),
                 "resolutions": sorted({item.resolution for item in entries}, key=lambda value: value or ""),
                 "formats": formats, "movieFormat": movie_format, "sequenceId": sequence["id"] if sequence else None,
@@ -1379,11 +1409,24 @@ class Library:
             if new_file and os.path.lexists(target):
                 raise AppError(f"{relative_path} exists already. Choose another path.", 409)
             current_format = declared or "opaque"
-            if source == asset and movie_format != "opaque" and not is_packed_alpha(declared):
+            layout, picture = None, None
+            if source == asset:
+                described = describe_movie(str(movie))
+                if "movie" not in described:
+                    raise AppError(f"The movie cannot be read: {described['movieError']}", 400)
+                layout = self._frames_layout(movie, declared, described["movie"]["width"])
+                picture = self._picture_size(described["movie"]["width"], described["movie"]["height"], layout)
+            if source == asset and movie_format != "opaque" and layout is None:
                 raise AppError("A movie recreated from its own frames has no alpha to pack: make it from an image sequence with alpha", 400)
             sequence_row, frames = None, []
             if source != asset:
                 sequence_row, _game, _documents, frames = self._sequence_asset(source)
+                try:
+                    picture = inspect_frames(frames)[1:]
+                except (OSError, ValueError) as error:
+                    raise AppError(f"The frames cannot be read: {error_message(error)}", 400) from error
+            # The entries declare the format in the game engine's name when it has one.
+            declared_format = native_format(movie_format, padded_size(*(size or picture))[0])
             previous = file_hash(str(movie))
             # The declarations follow the file: they get its format and, for a new file, its path.
             keys_follow = not new_file or move_keys
@@ -1393,10 +1436,10 @@ class Library:
                 data = Path(descriptor_path).read_bytes()
                 text = data.decode("utf-8-sig")
                 try:
-                    if movie_format == "opaque" and is_packed_alpha(declared):
+                    if movie_format == "opaque" and is_declared_alpha(declared):
                         text = remove_movie_format(descriptor, text, game, movie, declared, len(entries))
-                    elif movie_format != current_format:
-                        text = set_movie_format(descriptor, text, game, movie, movie_format)[0]
+                    elif declared_format != current_format:
+                        text = set_movie_format(descriptor, text, game, movie, declared_format)[0]
                     if new_file:
                         text = set_movie_path(descriptor, text, game, movie, relative_path)[0]
                 except ValueError as error:
@@ -1417,8 +1460,8 @@ class Library:
                 message = f"Made movie {relative_path} from {current}'s own frames"
             else:
                 message = f"Made movie {relative_path} from {label} in place of {current}"
-            if movie_format != current_format:
-                message += " without alpha" if movie_format == "opaque" else f" as {movie_format}"
+            if declared_format != current_format:
+                message += " without alpha" if movie_format == "opaque" else f" as {declared_format}"
             if new_file and keys_follow and declarations:
                 message += ", moving its RSS keys to it"
             folder = None
@@ -1427,7 +1470,7 @@ class Library:
                 try:
                     if sequence_row is None:
                         facts = reencode_movie(movie, movie_format, encoded, fps=fps, encoder=encoder, quality=quality,
-                                               gop_size=gop_size, source_layout=declared or None, size=size)
+                                               gop_size=gop_size, source_layout=layout, size=size)
                     else:
                         facts = encode_movie(frames, sequence_row["sequence"]["frameTime"], movie_format, encoded,
                                              fps=fps, encoder=encoder, quality=quality, gop_size=gop_size, size=size)
